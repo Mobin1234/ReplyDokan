@@ -1,7 +1,69 @@
 @page "/"
 
-<PageTitle>ReplyDokan</PageTitle>
+@using Microsoft.EntityFrameworkCore
+@using ReplyDokan.Core.Tenants
+@using ReplyDokan.Infrastructure.Persistence
 
-<h1>ReplyDokan</h1>
-<p>Facebook seller-der jonno AI comment o inbox reply. Phase 0 setup cholche.</p>
-<p><a href="/health">/health</a> check korun.</p>
+@inject AppDbContext Db
+@inject ITenantContext TenantContext
+@inject TimeProvider Clock
+
+<PageTitle>Home · ReplyDokan</PageTitle>
+
+@if (tenant is null)
+{
+    <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <MudText Typo="Typo.h4">Assalamu alaikum, @tenant.ShopName</MudText>
+    <MudText Typo="Typo.body1" Class="mud-text-secondary mb-6">Aajker hishab ekhane dekhaben (Phase 8.4).</MudText>
+
+    @if (tenant.Status == TenantStatus.Trial)
+    {
+        var daysLeft = tenant.TrialDaysLeft(Clock.GetUtcNow());
+        <MudAlert Severity="@(daysLeft <= 3 ? Severity.Warning : Severity.Info)" Class="mb-6" Variant="Variant.Outlined">
+            Free trial: aro <b>@daysLeft din</b> baki (@tenant.TrialEndsAt.ToLocalTime().ToString("dd MMM yyyy") porjonto).
+        </MudAlert>
+    }
+
+    <MudGrid>
+        <MudItem xs="12" sm="4">
+            <MudPaper Outlined="true" Class="pa-4">
+                <MudText Typo="Typo.overline">Aajker message</MudText>
+                <MudText Typo="Typo.h4">0</MudText>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="4">
+            <MudPaper Outlined="true" Class="pa-4">
+                <MudText Typo="Typo.overline">Aajker order</MudText>
+                <MudText Typo="Typo.h4">0</MudText>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="4">
+            <MudPaper Outlined="true" Class="pa-4">
+                <MudText Typo="Typo.overline">Aajker bikri</MudText>
+                <MudText Typo="Typo.h4">৳0</MudText>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+
+    <MudText Typo="Typo.h6" Class="mt-8 mb-2">Shuru korte</MudText>
+    <MudList T="string" Dense="true">
+        <MudListItem Icon="@Icons.Custom.Brands.Facebook">Facebook page connect korun (Phase 3)</MudListItem>
+        <MudListItem Icon="@Icons.Material.Outlined.Inventory2" Href="products">Product jog korun (Phase 2)</MudListItem>
+        <MudListItem Icon="@Icons.Material.Outlined.LocalShipping">Delivery charge set korun (Phase 2)</MudListItem>
+    </MudList>
+}
+
+@code {
+    private Tenant? tenant;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (TenantContext.TenantId is Guid id)
+        {
+            tenant = await Db.Tenants.AsNoTracking().FirstOrDefaultAsync(t => t.Id == id);
+        }
+    }
+}

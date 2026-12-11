@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ReplyDokan.Core.Tenants;
 using ReplyDokan.Infrastructure.Persistence;
 using Testcontainers.MsSql;
 
@@ -34,7 +35,7 @@ public sealed class SqlServerFixture : IAsyncLifetime
         var options = new DbContextOptionsBuilder<AppDbContext>()
             .UseSqlServer(ConnectionString)
             .Options;
-        return new AppDbContext(options);
+        return new AppDbContext(options, NullTenantContext.Instance);
     }
 
     public Task DisposeAsync() => _container.DisposeAsync().AsTask();

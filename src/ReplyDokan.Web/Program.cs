@@ -1,6 +1,14 @@
+using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.Components.Server.Circuits;
+using Microsoft.AspNetCore.Identity;
+using MudBlazor.Services;
+using ReplyDokan.Core.Tenants;
 using ReplyDokan.Infrastructure;
+using ReplyDokan.Infrastructure.Email;
 using ReplyDokan.Infrastructure.Persistence;
 using ReplyDokan.Web.Components;
+using ReplyDokan.Web.Components.Account;
+using ReplyDokan.Web.Tenancy;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -12,9 +20,36 @@ builder.Services.AddSerilog((services, lc) => lc
     .Enrich.FromLogContext()
     .Enrich.WithProperty("App", "ReplyDokan"));
 
+// UI
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+builder.Services.AddMudServices();
 
+// Auth (cookie) + Identity
+builder.Services.AddCascadingAuthenticationState();
+builder.Services.AddScoped<IdentityRedirectManager>();
+builder.Services.AddScoped<AuthenticationStateProvider, IdentityRevalidatingAuthenticationStateProvider>();
+builder.Services.AddAuthentication(options =>
+    {
+        options.DefaultScheme = IdentityConstants.ApplicationScheme;
+        options.DefaultSignInScheme = IdentityConstants.ExternalScheme;
+    })
+    .AddIdentityCookies();
+builder.Services.AddAuthorization();
+builder.Services.AddAppIdentityCore().AddSignInManager();
+builder.Services.ConfigureApplicationCookie(o =>
+{
+    o.ExpireTimeSpan = TimeSpan.FromDays(14);
+    o.SlidingExpiration = true;
+});
+
+// Multi-tenant: login user-er claim theke tenant.
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<CircuitUserAccessor>();
+builder.Services.AddScoped<CircuitHandler, UserCircuitHandler>();
+builder.Services.AddScoped<ITenantContext, ClaimsTenantContext>();
+
+// DB, email, domain service
 builder.Services.AddInfrastructure(builder.Configuration);
 
 builder.Services.AddHealthChecks()
@@ -22,14 +57,26 @@ builder.Services.AddHealthChecks()
 
 var app = builder.Build();
 
+// Production-e SMTP chara chalano jabe na (reset link log-e chole jabe).
+var smtp = builder.Configuration.GetSection(SmtpOptions.Section).Get<SmtpOptions>() ?? new SmtpOptions();
+if (!smtp.IsConfigured)
+{
+    if (!app.Environment.IsDevelopment())
+        throw new InvalidOperationException("Production-e Email:Smtp:Host config lagbe.");
+    app.Logger.LogWarning("SMTP config nai: email pathano hobe na, log-e (Seq/console) link dekhaben.");
+}
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
     app.UseHsts();
 }
 
+app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseSerilogRequestLogging();
 app.UseHttpsRedirection();
+app.UseAuthentication();
+app.UseAuthorization();
 app.UseAntiforgery();
 
 app.MapStaticAssets();
@@ -39,6 +86,8 @@ app.MapHealthChecks("/health");
 
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
+
+app.MapAccountEndpoints();
 
 app.Logger.LogInformation("ReplyDokan started in {Environment}", app.Environment.EnvironmentName);
 

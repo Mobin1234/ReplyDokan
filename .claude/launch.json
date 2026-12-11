@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "replydokan-web",
+      "runtimeExecutable": "C:\\Users\\Hp\\.dotnet\\dotnet.exe",
+      "runtimeArgs": ["run", "--project", "src/ReplyDokan.Web", "--launch-profile", "http"],
+      "port": 5080
+    }
+  ]
+}

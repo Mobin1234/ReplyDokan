@@ -1,0 +1,18 @@
+@* Je page-er kaj porer phase-e, tar placeholder. *@
+<MudText Typo="Typo.h4" GutterBottom="true">@Title</MudText>
+<MudPaper Outlined="true" Class="pa-6">
+    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
+        <MudIcon Icon="@Icon" Color="Color.Primary" Size="Size.Large" />
+        <div>
+            <MudText Typo="Typo.subtitle1">@Description</MudText>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">Ashche: @Phase</MudText>
+        </div>
+    </MudStack>
+</MudPaper>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public string Description { get; set; } = "";
+    [Parameter, EditorRequired] public string Phase { get; set; } = "";
+    [Parameter] public string Icon { get; set; } = Icons.Material.Outlined.Construction;
+}

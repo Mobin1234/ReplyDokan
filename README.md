@@ -1,7 +1,7 @@
 # ReplyDokan
 
 Facebook seller-der jonno AI comment + inbox reply, order capture, Steadfast booking.
-.NET 10 modular monolith (Blazor Server + Minimal API + EF Core + SQL Server 2025).
+.NET 10 modular monolith (Blazor Server + Minimal API + EF Core + SQL Server).
 
 ## Structure
 
@@ -9,38 +9,84 @@ Facebook seller-der jonno AI comment + inbox reply, order capture, Steadfast boo
 src/
   ReplyDokan.Web/             Blazor dashboard + Minimal API + webhook (+ Hangfire, Phase 4)
   ReplyDokan.Core/            Entity, enum, interface (kono package na)
-  ReplyDokan.Infrastructure/  EF Core DbContext, Meta/AI/Steadfast client
+  ReplyDokan.Infrastructure/  EF Core DbContext, Identity, email, Meta/AI/Steadfast client
 tests/
-  ReplyDokan.Tests/           xUnit + Testcontainers (asol SQL Server)
-docker-compose.dev.yml        Local SQL Server 2025 Express + Seq
+  ReplyDokan.Tests/           xUnit (InMemory unit test + Testcontainers integration test)
+docker-compose.dev.yml        (Pore) SQL Server + Seq container
 .github/workflows/ci.yml      Build + test
 ```
 
+## Database siddhanto
+
+- **Local dev: SQL Server LocalDB (2019)** — `(localdb)\MSSQLLocalDB`, Windows login, password lage na.
+- Shob SQL **SQL Server 2016+ compatible** rakha hoy, jate LocalDB 2019, Express, Docker 2025, Azure SQL — shob jaygay chole.
+- JSON column: `nvarchar(max)` + `ISJSON(...) = 1` check constraint (native `json` type na, karon sheta shudhu 2025-e).
+
 ## Ekbar-er setup (machine-e)
 
-1. **.NET 10 SDK**: https://dotnet.microsoft.com/download/dotnet/10.0 → install → notun terminal khulun → `dotnet --version` (10.0.x dekhabe)
-2. **Docker Desktop**: https://www.docker.com/products/docker-desktop → install (WSL 2 backend) → Docker Desktop chalu rakhun → `docker --version`
-3. EF tool: repo root-e `dotnet tool restore`
+1. **.NET 10 SDK** (user folder-e installed: `C:\Users\Hp\.dotnet`). Terminal-e `dotnet` na pele PATH-e jog korun:
+   `[Environment]::SetEnvironmentVariable("PATH", "$env:USERPROFILE\.dotnet;" + [Environment]::GetEnvironmentVariable("PATH","User"), "User")`
+2. EF tool: repo root-e `dotnet tool restore`
+3. DB toiri: `dotnet ef database update -p src/ReplyDokan.Infrastructure -s src/ReplyDokan.Infrastructure`
+4. Run: `dotnet run --project src/ReplyDokan.Web --launch-profile http` → http://localhost:5080
 
-## Phase 0 — run o "Done when" check
+Docker (Seq log UI, Testcontainers test) pore lagbe — deploy-er age.
 
-| Task | Command | Done when |
+## Notun migration
+
+```
+dotnet ef migrations add <Naam> -p src/ReplyDokan.Infrastructure -s src/ReplyDokan.Infrastructure -o Persistence/Migrations
+dotnet ef database update -p src/ReplyDokan.Infrastructure -s src/ReplyDokan.Infrastructure
+```
+
+## Test
+
+- Docker chara (unit, InMemory): `dotnet test --filter "Category!=Integration"`
+- Shob (Docker lage, Testcontainers): `dotnet test`
+
+## Status
+
+### Phase 0 — Project setup
+
+| Task | Status |
+|---|---|
+| 0.1 Solution + projects | ✅ build pass |
+| 0.2 docker-compose (SQL + Seq) | ⏸ Docker pore; local-e LocalDB |
+| 0.3 Serilog + `/health` | ✅ `/health` 200 (LocalDB) ; Seq pore |
+| 0.4 DbContext + migration | ✅ LocalDB-te apply |
+| 0.5 Testcontainers DB test | ⏸ Docker lage |
+| 0.6 GitHub Actions CI | ⏸ GitHub-e push korle |
+
+### Phase 1 — Auth o tenant
+
+| Task | Ki ache | Status |
 |---|---|---|
-| 0.1 | `dotnet build ReplyDokan.slnx` | Build succeeded |
-| 0.2 | `docker compose -f docker-compose.dev.yml up -d` → `docker ps` | `replydokan-sql` o `replydokan-seq` running |
-| 0.4 | `dotnet ef database update -p src/ReplyDokan.Infrastructure -s src/ReplyDokan.Infrastructure` | `ReplyDokan` DB-te `WebhookEvents` table |
-| 0.3 | `dotnet run --project src/ReplyDokan.Web --launch-profile http` → http://localhost:5080/health | `Healthy` (200); Seq UI http://localhost:8081 -e "ReplyDokan started" log |
-| 0.5 | `dotnet test ReplyDokan.slnx` | 2 ta test pass (prothombar SQL image download-e kichu shomoy lagbe) |
-| 0.6 | GitHub-e push | Actions tab-e green check |
+| 1.1 | Identity (cookie): `/Account/Login`, `/Account/Register`, logout, lockout (5 bhul → 15 min) | ✅ browser-e signup → logout → login |
+| 1.2 | `Tenant` (14 din trial); signup-e shop + user ek SaveChanges-e | ✅ `TenantRegistrationTests` + browser |
+| 1.3 | `ITenantContext` (claim `rd_tenant_id`) + `ITenantOwned` global query filter | ✅ `TenantIsolationTests` |
+| 1.4 | MudBlazor layout: Home, Inbox, Orders, Products, Settings, Billing | ✅ login chara → `/Account/Login` redirect |
+| 1.5 | MailKit SMTP + forgot/reset/change password | ✅ reset link (dev log) → notun password → login |
 
-> `InitialCreate` migration already ache (`src/ReplyDokan.Infrastructure/Persistence/Migrations`).
-> Notun entity jog korle: `dotnet ef migrations add <Naam> -p src/ReplyDokan.Infrastructure -s src/ReplyDokan.Infrastructure -o Persistence/Migrations`
+Notun tenant-er data entity: `ITenantOwned` implement korlei query filter + `TenantId` auto-stamp hobe.
 
-## Local dev values
+## Email (SMTP)
 
-- SQL Server: `localhost,1433`, user `sa`, password `ReplyDokan_Dev#2026` (shudhu local dev; production-e alada secret)
-- Seq UI: http://localhost:8081, ingestion: http://localhost:5341
+Dev-e SMTP na thakle email pathay na; link console log-e `[DEV EMAIL]` hishebe ashe.
+Production-e SMTP chara app start hobe na. user-secrets diye set korun:
+
+```
+dotnet user-secrets --project src/ReplyDokan.Web set "Email:Smtp:Host" "smtp-relay.brevo.com"
+dotnet user-secrets --project src/ReplyDokan.Web set "Email:Smtp:UserName" "<login>"
+dotnet user-secrets --project src/ReplyDokan.Web set "Email:Smtp:Password" "<smtp key>"
+dotnet user-secrets --project src/ReplyDokan.Web set "Email:Smtp:FromEmail" "no-reply@<domain>"
+```
+
+## Local dev test account
+
+Shudhu local LocalDB-er jonno (asol kono service-er na):
+
+- Email: `seller1@replydokan.test` — Password: `devreset2026` — Shop: "Test Dokan"
 
 ## Commit convention
 
-Prottek task shesh hole: `git commit -m "task-0.1: solution setup"`
+Prottek task shesh hole: `git commit -m "task-1.1: identity login/register"`

@@ -1,0 +1,8 @@
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Identity
+@using ReplyDokan.Infrastructure.Identity
+@using ReplyDokan.Web.Components.Account
+@using ReplyDokan.Web.Components.Account.Shared
+@layout AccountLayout
+@* Identity cookie set korte HttpContext lage, tai account page gulo static SSR (interactive na). *@
+@attribute [ExcludeFromInteractiveRouting]

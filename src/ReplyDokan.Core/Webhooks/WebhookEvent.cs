@@ -11,7 +11,7 @@ public class WebhookEvent
     /// <summary>"meta", "steadfast" ityadi.</summary>
     public string Source { get; set; } = "meta";
 
-    /// <summary>Raw JSON body (SQL Server 2025 native json column).</summary>
+    /// <summary>Raw JSON body (nvarchar(max), ISJSON check constraint).</summary>
     public string Payload { get; set; } = "{}";
 
     public DateTimeOffset ReceivedAt { get; set; } = DateTimeOffset.UtcNow;

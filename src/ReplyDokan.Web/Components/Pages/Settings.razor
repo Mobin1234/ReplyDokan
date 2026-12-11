@@ -1,0 +1,17 @@
+@page "/settings"
+
+<PageTitle>Settings · ReplyDokan</PageTitle>
+
+<ComingSoon Title="Settings"
+            Description="Delivery charge, payment info, FAQ, comment reply template."
+            Phase="Phase 2.3"
+            Icon="@Icons.Material.Outlined.Settings" />
+
+<MudText Typo="Typo.h6" Class="mt-8 mb-2">Account</MudText>
+<MudPaper Outlined="true" Class="pa-4">
+    @* Change password page static SSR, tai full page load (forceLoad) lagbe. *@
+    <MudButton Href="Account/Manage/ChangePassword" Variant="Variant.Outlined" Color="Color.Primary"
+               StartIcon="@Icons.Material.Outlined.Key" data-enhance-nav="false">
+        Password bodlan
+    </MudButton>
+</MudPaper>

@@ -1,0 +1,99 @@
+@page "/Account/Login"
+
+@using Microsoft.AspNetCore.Authentication
+
+@inject SignInManager<ApplicationUser> SignInManager
+@inject ILogger<Login> Logger
+@inject IdentityRedirectManager RedirectManager
+
+<PageTitle>Login · ReplyDokan</PageTitle>
+
+<h1 class="auth-title">Login korun</h1>
+
+<StatusMessage Message="@errorMessage" />
+
+<EditForm Model="Input" method="post" OnValidSubmit="LoginUser" FormName="login">
+    <DataAnnotationsValidator />
+
+    <div class="field">
+        <label for="Input.Email">Email</label>
+        <InputText @bind-Value="Input.Email" id="Input.Email" autocomplete="username" aria-required="true" placeholder="apnar@email.com" />
+        <ValidationMessage For="() => Input.Email" />
+    </div>
+
+    <div class="field">
+        <label for="Input.Password">Password</label>
+        <InputText type="password" @bind-Value="Input.Password" id="Input.Password" autocomplete="current-password" aria-required="true" />
+        <ValidationMessage For="() => Input.Password" />
+    </div>
+
+    <label class="check">
+        <InputCheckbox @bind-Value="Input.RememberMe" /> Mone rakho
+    </label>
+
+    <button type="submit" class="btn-primary">Login</button>
+</EditForm>
+
+<div class="auth-links">
+    <a href="Account/ForgotPassword">Password bhule gechen?</a>
+    <a href="Account/Register">Notun account khulun</a>
+</div>
+
+@code {
+    private string? errorMessage;
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromForm]
+    private InputModel Input { get; set; } = default!;
+
+    [SupplyParameterFromQuery]
+    private string? ReturnUrl { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Input ??= new();
+
+        if (HttpMethods.IsGet(HttpContext.Request.Method))
+        {
+            // Purono external cookie muche fela
+            await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
+        }
+    }
+
+    public async Task LoginUser()
+    {
+        var result = await SignInManager.PasswordSignInAsync(
+            Input.Email, Input.Password, Input.RememberMe, lockoutOnFailure: true);
+
+        if (result.Succeeded)
+        {
+            Logger.LogInformation("User {Email} logged in", Input.Email);
+            RedirectManager.RedirectTo(ReturnUrl);
+        }
+        else if (result.IsLockedOut)
+        {
+            Logger.LogWarning("User {Email} locked out", Input.Email);
+            RedirectManager.RedirectTo("Account/Lockout");
+        }
+        else
+        {
+            errorMessage = "Error: Email ba password bhul.";
+            Input.Password = ""; // password HTML-e ferot pathabo na
+        }
+    }
+
+    private sealed class InputModel
+    {
+        [Required(ErrorMessage = "Email din")]
+        [EmailAddress(ErrorMessage = "Shothik email din")]
+        public string Email { get; set; } = "";
+
+        [Required(ErrorMessage = "Password din")]
+        [DataType(DataType.Password)]
+        public string Password { get; set; } = "";
+
+        public bool RememberMe { get; set; }
+    }
+}

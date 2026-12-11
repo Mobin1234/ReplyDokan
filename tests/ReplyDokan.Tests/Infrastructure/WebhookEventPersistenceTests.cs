@@ -3,7 +3,9 @@ using ReplyDokan.Core.Webhooks;
 
 namespace ReplyDokan.Tests.Infrastructure;
 
+/// <summary>Docker lage. Docker chara: dotnet test --filter "Category!=Integration"</summary>
 [Collection(SqlServerCollection.Name)]
+[Trait("Category", "Integration")]
 public class WebhookEventPersistenceTests(SqlServerFixture fixture)
 {
     [Fact]
@@ -33,7 +35,7 @@ public class WebhookEventPersistenceTests(SqlServerFixture fixture)
     [Fact]
     public async Task Payload_column_rejects_invalid_json()
     {
-        // Native json column hole SQL Server nije invalid JSON reject kore.
+        // ISJSON check constraint invalid JSON reject kore.
         await using var db = fixture.CreateDbContext();
         db.WebhookEvents.Add(new WebhookEvent { Payload = "eta json na" });
 
