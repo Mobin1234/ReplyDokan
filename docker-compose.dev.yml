@@ -1,0 +1,33 @@
+# Local development: SQL Server 2025 Express + Seq
+# Chalano:  docker compose -f docker-compose.dev.yml up -d
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2025-latest
+    container_name: replydokan-sql
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: "Express"
+      # Shudhu local dev password. Production-e kokhono eta use korben na.
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:-ReplyDokan_Dev#2026}"
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqldata:/var/opt/mssql
+    restart: unless-stopped
+
+  seq:
+    image: datalust/seq:latest
+    container_name: replydokan-seq
+    environment:
+      ACCEPT_EULA: "Y"
+      SEQ_FIRSTRUN_NOAUTHENTICATION: "true"
+    ports:
+      - "5341:5341"   # log ingestion (Serilog ekhane pathay)
+      - "8081:80"     # Seq UI: http://localhost:8081
+    volumes:
+      - seqdata:/data
+    restart: unless-stopped
+
+volumes:
+  sqldata:
+  seqdata:

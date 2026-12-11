@@ -1,0 +1,40 @@
+# Build output
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+artifacts/
+publish/
+TestResults/
+*.trx
+coverage*.xml
+
+# IDE
+.vs/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+*.user
+*.suo
+*.swp
+*.DotSettings.user
+
+# Secrets / local env
+.env
+*.env.local
+appsettings.*.local.json
+secrets.json
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Python (tools/ai-eval)
+__pycache__/
+.venv/
+*.pyc
+
+# Node (landing page)
+node_modules/
+dist/

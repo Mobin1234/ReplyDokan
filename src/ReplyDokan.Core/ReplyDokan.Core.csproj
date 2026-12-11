@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Core: entity, enum, interface, business rule. Kono NuGet package dependency na. -->
+  <PropertyGroup>
+    <RootNamespace>ReplyDokan.Core</RootNamespace>
+  </PropertyGroup>
+</Project>

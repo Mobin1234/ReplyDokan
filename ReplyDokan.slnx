@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ReplyDokan.Core/ReplyDokan.Core.csproj" />
+    <Project Path="src/ReplyDokan.Infrastructure/ReplyDokan.Infrastructure.csproj" />
+    <Project Path="src/ReplyDokan.Web/ReplyDokan.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ReplyDokan.Tests/ReplyDokan.Tests.csproj" />
+  </Folder>
+</Solution>
