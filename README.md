@@ -54,8 +54,8 @@ dotnet ef database update -p src/ReplyDokan.Infrastructure -s src/ReplyDokan.Inf
 | 0.2 docker-compose (SQL + Seq) | ⏸ Docker pore; local-e LocalDB |
 | 0.3 Serilog + `/health` | ✅ `/health` 200 (LocalDB) ; Seq pore |
 | 0.4 DbContext + migration | ✅ LocalDB-te apply |
-| 0.5 Testcontainers DB test | ⏸ Docker lage |
-| 0.6 GitHub Actions CI | ⏸ GitHub-e push korle |
+| 0.5 Testcontainers DB test | ✅ GitHub Actions-e pass (local-e Docker lage) |
+| 0.6 GitHub Actions CI | ✅ push-e green |
 
 ### Phase 1 — Auth o tenant
 
@@ -68,6 +68,18 @@ dotnet ef database update -p src/ReplyDokan.Infrastructure -s src/ReplyDokan.Inf
 | 1.5 | MailKit SMTP + forgot/reset/change password | ✅ reset link (dev log) → notun password → login |
 
 Notun tenant-er data entity: `ITenantOwned` implement korlei query filter + `TenantId` auto-stamp hobe.
+
+### Phase 2 — Product o shop settings
+
+| Task | Ki ache | Status |
+|---|---|---|
+| 2.1 | `Product` + `/products` list (search naam/alias, active toggle, delete) + `/products/new`, `/products/{id}` | ✅ browser + `ProductServiceTests` |
+| 2.2 | Variants (`M \| L \| XL:950`, JSON column) + Banglish/Bangla alias | ✅ browser + `ProductTextTests` |
+| 2.3 | `ShopSettings` (`/settings`): delivery charge, payment info, FAQ, comment template `{name}` | ✅ save → reload |
+| 2.4 | `/products/import` CSV (preview → all-or-nothing import, naam diye update) | ✅ sample 20 product import |
+
+Sample CSV: `src/ReplyDokan.Web/wwwroot/samples/products-sample.csv` (app-e "Sample CSV download").
+DB access Blazor page theke `IAppDbContextFactory` diye (prottek operation-e notun DbContext).
 
 ## Email (SMTP)
 

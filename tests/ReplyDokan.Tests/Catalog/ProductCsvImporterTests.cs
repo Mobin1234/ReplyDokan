@@ -1,0 +1,104 @@
+using System.Text;
+using Microsoft.Extensions.DependencyInjection;
+using ReplyDokan.Core.Catalog;
+using ReplyDokan.Infrastructure.Catalog;
+
+namespace ReplyDokan.Tests.Catalog;
+
+/// <summary>Task 2.4: 20 product-er CSV import hoy.</summary>
+public class ProductCsvImporterTests
+{
+    private static readonly Guid TenantA = Guid.NewGuid();
+    private static readonly Guid TenantB = Guid.NewGuid();
+
+    private static Stream Csv(string text) => new MemoryStream(Encoding.UTF8.GetBytes(text));
+
+    private static Stream SampleFile() =>
+        File.OpenRead(TestHost.RepoFile("src", "ReplyDokan.Web", "wwwroot", "samples", "products-sample.csv"));
+
+    [Fact]
+    public async Task Sample_csv_imports_20_products()
+    {
+        await using var sp = TestHost.Create(Guid.NewGuid().ToString(), TenantA);
+        var importer = sp.GetRequiredService<ProductCsvImporter>();
+
+        var preview = importer.Parse(SampleFile());
+        Assert.Empty(preview.Errors);
+        Assert.Equal(20, preview.Rows.Count);
+
+        var outcome = await importer.ImportAsync(preview.Rows);
+        Assert.Equal(new ImportOutcome(20, 0), outcome);
+
+        var products = await sp.GetRequiredService<ProductService>().ListAsync();
+        Assert.Equal(20, products.Count);
+
+        var kurti = products.Single(p => p.Name == "Cotton Kurti");
+        Assert.Equal(850, kurti.Price);
+        Assert.Contains("কুর্তি", kurti.Aliases);
+        Assert.Equal(950, kurti.PriceFor("XL"));
+        Assert.Equal("Soft cotton, summer-er jonno aram", kurti.Description);
+
+        Assert.Equal(StockStatus.OutOfStock, products.Single(p => p.Name == "Eid Special Panjabi").StockStatus);
+        Assert.False(products.Single(p => p.Name == "Old Winter Shawl").IsActive);
+    }
+
+    [Fact]
+    public async Task Reimport_updates_existing_by_name_instead_of_duplicating()
+    {
+        await using var sp = TestHost.Create(Guid.NewGuid().ToString(), TenantA);
+        var importer = sp.GetRequiredService<ProductCsvImporter>();
+        await importer.ImportAsync(importer.Parse(SampleFile()).Rows);
+
+        var outcome = await importer.ImportAsync(importer.Parse(Csv("name,price\ncotton kurti,900\nNew Item,100\n")).Rows);
+
+        Assert.Equal(new ImportOutcome(1, 1), outcome);
+        var products = await sp.GetRequiredService<ProductService>().ListAsync();
+        Assert.Equal(21, products.Count);
+        Assert.Equal(900, products.Single(p => p.Name.Equals("cotton kurti", StringComparison.OrdinalIgnoreCase)).Price);
+    }
+
+    [Fact]
+    public void Reports_errors_with_line_numbers_and_blocks_import()
+    {
+        var csv = "name,price,stock\nKurti,850,in_stock\n,500,\nShirt,abc,\nKurti,100,\nPant,300,maybe\n";
+        using var sp = TestHost.Create(Guid.NewGuid().ToString(), TenantA);
+
+        var preview = sp.GetRequiredService<ProductCsvImporter>().Parse(Csv(csv));
+
+        Assert.False(preview.CanImport);
+        Assert.Equal([3, 4, 5, 6], preview.Errors.Select(e => e.Line));
+        Assert.Contains("naam khali", preview.Errors[0].Message);
+        Assert.Contains("dam 'abc'", preview.Errors[1].Message);
+        Assert.Contains("line 2", preview.Errors[2].Message);
+        Assert.Contains("stock 'maybe'", preview.Errors[3].Message);
+    }
+
+    [Fact]
+    public void Missing_required_column_is_reported()
+    {
+        using var sp = TestHost.Create(Guid.NewGuid().ToString(), TenantA);
+        var preview = sp.GetRequiredService<ProductCsvImporter>().Parse(Csv("name,aliases\nKurti,kurti\n"));
+
+        Assert.Single(preview.Errors);
+        Assert.Contains("'price' column nai", preview.Errors[0].Message);
+    }
+
+    [Fact]
+    public async Task Imported_products_are_invisible_to_other_tenants()
+    {
+        var db = Guid.NewGuid().ToString();
+        await using (var a = TestHost.Create(db, TenantA))
+        {
+            var importer = a.GetRequiredService<ProductCsvImporter>();
+            await importer.ImportAsync(importer.Parse(SampleFile()).Rows);
+        }
+
+        await using var b = TestHost.Create(db, TenantB);
+        Assert.Empty(await b.GetRequiredService<ProductService>().ListAsync());
+
+        // B same naame nijer product rakhte pare
+        var importerB = b.GetRequiredService<ProductCsvImporter>();
+        var outcome = await importerB.ImportAsync(importerB.Parse(Csv("name,price\nCotton Kurti,700\n")).Rows);
+        Assert.Equal(new ImportOutcome(1, 0), outcome);
+    }
+}

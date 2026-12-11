@@ -1,17 +1,99 @@
 @page "/settings"
 
+@using ReplyDokan.Core.Settings
+@using ReplyDokan.Infrastructure.Settings
+
+@inject ShopSettingsService SettingsService
+@inject ISnackbar Snackbar
+
 <PageTitle>Settings · ReplyDokan</PageTitle>
 
-<ComingSoon Title="Settings"
-            Description="Delivery charge, payment info, FAQ, comment reply template."
-            Phase="Phase 2.3"
-            Icon="@Icons.Material.Outlined.Settings" />
+<MudText Typo="Typo.h4">Settings</MudText>
+<MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">Ei tottho AI customer-ke uttor dite use korbe.</MudText>
 
-<MudText Typo="Typo.h6" Class="mt-8 mb-2">Account</MudText>
-<MudPaper Outlined="true" Class="pa-4">
-    @* Change password page static SSR, tai full page load (forceLoad) lagbe. *@
-    <MudButton Href="Account/Manage/ChangePassword" Variant="Variant.Outlined" Color="Color.Primary"
-               StartIcon="@Icons.Material.Outlined.Key" data-enhance-nav="false">
-        Password bodlan
+@if (settings is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <MudGrid Spacing="4">
+        <MudItem xs="12" md="6">
+            <MudPaper Outlined="true" Class="pa-4">
+                <MudText Typo="Typo.h6" Class="mb-3">Delivery charge</MudText>
+                <MudStack Row="true" Spacing="3">
+                    <MudNumericField T="decimal" @bind-Value="settings.DeliveryChargeInsideDhaka" Label="Dhaka-r bhitore"
+                                     Adornment="Adornment.Start" AdornmentText="৳" Min="0" HideSpinButtons="true" Variant="Variant.Outlined" />
+                    <MudNumericField T="decimal" @bind-Value="settings.DeliveryChargeOutsideDhaka" Label="Dhaka-r baire"
+                                     Adornment="Adornment.Start" AdornmentText="৳" Min="0" HideSpinButtons="true" Variant="Variant.Outlined" />
+                </MudStack>
+            </MudPaper>
+
+            <MudPaper Outlined="true" Class="pa-4 mt-4">
+                <MudText Typo="Typo.h6" Class="mb-3">Payment</MudText>
+                <MudTextField @bind-Value="settings.PaymentInfo" Label="Payment info" Lines="3" Variant="Variant.Outlined" Counter="1000" MaxLength="1000"
+                              Placeholder="jemon: bKash/Nagad 01XXXXXXXXX (personal). Cash on delivery available. Advance shudhu Dhaka-r baire." />
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" md="6">
+            <MudPaper Outlined="true" Class="pa-4">
+                <MudText Typo="Typo.h6" Class="mb-3">FAQ</MudText>
+                <MudTextField @bind-Value="settings.ExtraFaq" Label="Customer prayi ja jiggesh kore" Lines="6" Variant="Variant.Outlined" Counter="4000" MaxLength="4000"
+                              Placeholder="Delivery koto din? Dhaka 1-2 din, baire 3-5 din.&#10;Return? Product-e shomosya thakle 3 diner moddhe exchange." />
+            </MudPaper>
+
+            <MudPaper Outlined="true" Class="pa-4 mt-4">
+                <MudText Typo="Typo.h6" Class="mb-1">Facebook comment auto-reply</MudText>
+                <MudSwitch T="bool" @bind-Value="settings.CommentReplyEnabled" Color="Color.Primary">Comment-e auto-reply chalu</MudSwitch>
+                <MudTextField @bind-Value="settings.CommentReplyTemplate" Label="Public reply" Variant="Variant.Outlined" Counter="500" MaxLength="500"
+                              HelperText="{name} = je comment korche tar naam" Class="mt-2" Disabled="!settings.CommentReplyEnabled" />
+                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-2">
+                    Preview: “@settings.RenderCommentReply("Rupa")”
+                </MudText>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+
+    @if (error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mt-4">@error</MudAlert>
+    }
+
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-4" OnClick="SaveAsync" Disabled="saving">
+        @(saving ? "Save hocche..." : "Save korun")
     </MudButton>
-</MudPaper>
+
+    <MudText Typo="Typo.h6" Class="mt-8 mb-2">Account</MudText>
+    <MudPaper Outlined="true" Class="pa-4">
+        <MudButton Href="Account/Manage/ChangePassword" Variant="Variant.Outlined" Color="Color.Primary"
+                   StartIcon="@Icons.Material.Outlined.Key">
+            Password bodlan
+        </MudButton>
+    </MudPaper>
+}
+
+@code {
+    private ShopSettings? settings;
+    private string? error;
+    private bool saving;
+
+    protected override async Task OnInitializedAsync() => settings = await SettingsService.GetAsync();
+
+    private async Task SaveAsync()
+    {
+        if (settings is null) return;
+        error = null;
+        saving = true;
+        try
+        {
+            var result = await SettingsService.SaveAsync(settings);
+            if (result.Succeeded) Snackbar.Add("Settings save hoyeche", Severity.Success);
+            else error = result.Error;
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+}

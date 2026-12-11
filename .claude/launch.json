@@ -4,7 +4,7 @@
     {
       "name": "replydokan-web",
       "runtimeExecutable": "C:\\Users\\Hp\\.dotnet\\dotnet.exe",
-      "runtimeArgs": ["run", "--project", "src/ReplyDokan.Web", "--launch-profile", "http"],
+      "runtimeArgs": ["run", "--project", "E:\\ReplyDokan\\src\\ReplyDokan.Web", "--launch-profile", "http"],
       "port": 5080
     }
   ]

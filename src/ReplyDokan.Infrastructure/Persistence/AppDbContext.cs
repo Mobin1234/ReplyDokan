@@ -1,7 +1,9 @@
 using System.Reflection;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using ReplyDokan.Core.Catalog;
 using ReplyDokan.Core.Common;
+using ReplyDokan.Core.Settings;
 using ReplyDokan.Core.Tenants;
 using ReplyDokan.Core.Webhooks;
 using ReplyDokan.Infrastructure.Identity;
@@ -15,6 +17,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
 
     public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<WebhookEvent> WebhookEvents => Set<WebhookEvent>();
+    public DbSet<Product> Products => Set<Product>();
+    public DbSet<ShopSettings> ShopSettings => Set<ShopSettings>();
 
     /// <summary>
     /// Query filter eta reference kore. EF prottek query-te ei context instance-er value parameter hishebe pathay,

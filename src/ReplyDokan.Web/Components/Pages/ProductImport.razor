@@ -1,0 +1,161 @@
+@page "/products/import"
+
+@using ReplyDokan.Core.Catalog
+@using ReplyDokan.Infrastructure.Catalog
+
+@inject ProductCsvImporter Importer
+@inject NavigationManager Nav
+@inject ISnackbar Snackbar
+
+<PageTitle>CSV import · ReplyDokan</PageTitle>
+
+<MudBreadcrumbs Items="breadcrumbs" Class="px-0 pt-0" />
+<MudText Typo="Typo.h4" Class="mb-4">CSV theke product import</MudText>
+
+<MudPaper Outlined="true" Class="pa-4 mb-4">
+    <MudText Typo="Typo.h6" Class="mb-1">1. File banan</MudText>
+    <MudText Typo="Typo.body2" Class="mb-2">
+        Excel/Google Sheets-e ei column gulo rakhun. <b>name</b> ar <b>price</b> lagbei, baki optional:
+    </MudText>
+    <MudSimpleTable Dense="true" Outlined="true" Class="mb-3">
+        <tbody>
+            <tr><td><code>name</code></td><td>Product-er naam (ek naam dubar na)</td></tr>
+            <tr><td><code>price</code></td><td>850, ৳1,250, ৮৫০ — shob cholbe</td></tr>
+            <tr><td><code>aliases</code></td><td><code>kurti | কুর্তি | long kurti</code></td></tr>
+            <tr><td><code>sizes</code></td><td><code>M | L | XL:950</code> (XL-er dam 950)</td></tr>
+            <tr><td><code>stock</code></td><td><code>in_stock</code>, <code>low</code>, <code>out</code></td></tr>
+            <tr><td><code>description</code>, <code>active</code></td><td>Description; active = yes / no</td></tr>
+        </tbody>
+    </MudSimpleTable>
+    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">
+        Excel-e save korar shomoy <b>"CSV UTF-8 (Comma delimited)"</b> bachai korun, na hole Bangla lekha bhenge jabe.
+        Ager naam-er product thakle seta update hobe, notun hobe na.
+    </MudText>
+    <MudButton Href="samples/products-sample.csv" Variant="Variant.Outlined" Color="Color.Primary"
+               StartIcon="@Icons.Material.Outlined.Download" download="replydokan-products-sample.csv">
+        Sample CSV download (20 product)
+    </MudButton>
+</MudPaper>
+
+<MudPaper Outlined="true" Class="pa-4 mb-4">
+    <MudText Typo="Typo.h6" Class="mb-2">2. File upload korun</MudText>
+    <label class="rd-file-drop">
+        <InputFile OnChange="OnFileSelected" accept=".csv,text/csv" />
+        <MudIcon Icon="@Icons.Material.Outlined.UploadFile" Color="Color.Primary" />
+        <span>@(fileName ?? "CSV file bachai korun (max 1 MB)")</span>
+    </label>
+    @if (fileError is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mt-3">@fileError</MudAlert>
+    }
+</MudPaper>
+
+@if (preview is not null)
+{
+    <MudPaper Outlined="true" Class="pa-4">
+        <MudText Typo="Typo.h6" Class="mb-2">3. Check kore import korun</MudText>
+
+        @if (preview.Errors.Count > 0)
+        {
+            <MudAlert Severity="Severity.Error" Class="mb-3">
+                @preview.Errors.Count ta line-e bhul ache. Thik kore abar upload korun — bhul thakle kono product import hobe na.
+            </MudAlert>
+            <MudSimpleTable Dense="true" Outlined="true" Class="mb-3">
+                <thead><tr><th>Line</th><th>Shomosya</th></tr></thead>
+                <tbody>
+                    @foreach (var e in preview.Errors.Take(50))
+                    {
+                        <tr><td>@e.Line</td><td>@e.Message</td></tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        }
+        else
+        {
+            <MudAlert Severity="Severity.Success" Class="mb-3">@preview.Rows.Count ta product ready. Niche dekhe "Import korun" chapun.</MudAlert>
+        }
+
+        @if (preview.Rows.Count > 0)
+        {
+            <MudSimpleTable Dense="true" Outlined="true" Hover="true" Class="mb-3" Style="max-height:420px; overflow:auto">
+                <thead><tr><th>Line</th><th>Naam</th><th>Dam</th><th>Alias</th><th>Size</th><th>Stock</th><th>Active</th></tr></thead>
+                <tbody>
+                    @foreach (var r in preview.Rows)
+                    {
+                        <tr>
+                            <td>@r.Line</td>
+                            <td><b>@r.Name</b></td>
+                            <td>৳@r.Price.ToString("#,0.##")</td>
+                            <td>@string.Join(", ", r.Aliases)</td>
+                            <td>@ProductText.FormatVariants(r.Variants)</td>
+                            <td><StockChip Status="r.StockStatus" /></td>
+                            <td>@(r.IsActive ? "Ha" : "Na")</td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        }
+
+        <MudStack Row="true" Spacing="2">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="!preview.CanImport || importing" OnClick="ImportAsync">
+                @(importing ? "Import hocche..." : $"{preview.Rows.Count} ta product import korun")
+            </MudButton>
+            <MudButton Href="products" Variant="Variant.Text">Batil</MudButton>
+        </MudStack>
+    </MudPaper>
+}
+
+@code {
+    private ImportPreview? preview;
+    private string? fileName, fileError;
+    private bool importing;
+
+    private readonly List<BreadcrumbItem> breadcrumbs = [new("Products", "products"), new("CSV import", null, disabled: true)];
+
+    private async Task OnFileSelected(InputFileChangeEventArgs e)
+    {
+        preview = null;
+        fileError = null;
+        fileName = e.File.Name;
+
+        if (e.File.Size > ProductCsvImporter.MaxFileBytes)
+        {
+            fileError = "File 1 MB-er beshi. Choto kore (ba bhag kore) abar din.";
+            return;
+        }
+
+        try
+        {
+            // Stream ta memory-te niye parse (choto file).
+            await using var upload = e.File.OpenReadStream(ProductCsvImporter.MaxFileBytes);
+            using var ms = new MemoryStream();
+            await upload.CopyToAsync(ms);
+            ms.Position = 0;
+            preview = Importer.Parse(ms);
+        }
+        catch (Exception ex)
+        {
+            fileError = $"File porte parini: {ex.Message}";
+        }
+    }
+
+    private async Task ImportAsync()
+    {
+        if (preview is not { CanImport: true }) return;
+        importing = true;
+        try
+        {
+            var outcome = await Importer.ImportAsync(preview.Rows);
+            Snackbar.Add($"Import shesh: {outcome.Created} ta notun, {outcome.Updated} ta update", Severity.Success);
+            Nav.NavigateTo("products");
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Import hoyni: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            importing = false;
+        }
+    }
+}

@@ -3,7 +3,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using ReplyDokan.Infrastructure.Catalog;
 using ReplyDokan.Infrastructure.Email;
+using ReplyDokan.Infrastructure.Settings;
 using ReplyDokan.Infrastructure.Identity;
 using ReplyDokan.Infrastructure.Persistence;
 using ReplyDokan.Infrastructure.Tenants;
@@ -20,8 +22,13 @@ public static class DependencyInjection
         services.AddDbContext<AppDbContext>(o =>
             o.UseSqlServer(connectionString, sql => sql.EnableRetryOnFailure()));
 
+        services.AddScoped<IAppDbContextFactory, AppDbContextFactory>();
+
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<TenantRegistrationService>();
+        services.AddScoped<ProductService>();
+        services.AddScoped<ProductCsvImporter>();
+        services.AddScoped<ShopSettingsService>();
 
         // Email: SMTP config thakle asol, na thakle log-only (shudhu dev).
         services.Configure<SmtpOptions>(config.GetSection(SmtpOptions.Section));

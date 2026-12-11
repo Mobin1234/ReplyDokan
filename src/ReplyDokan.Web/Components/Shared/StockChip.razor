@@ -1,0 +1,17 @@
+@using ReplyDokan.Core.Catalog
+
+<MudChip T="string" Size="Size.Small" Color="@color" Variant="Variant.Text">@label</MudChip>
+
+@code {
+    [Parameter, EditorRequired] public StockStatus Status { get; set; }
+
+    private (string label, Color color) Info => Status switch
+    {
+        StockStatus.InStock => ("Ache", Color.Success),
+        StockStatus.LowStock => ("Kom ache", Color.Warning),
+        _ => ("Stock nai", Color.Error),
+    };
+
+    private string label => Info.label;
+    private Color color => Info.color;
+}

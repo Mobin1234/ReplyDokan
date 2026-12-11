@@ -1,0 +1,21 @@
+name,price,aliases,sizes,stock,description,active
+Cotton Kurti,850,"kurti | কুর্তি | cotton kurti",M | L | XL:950,in_stock,"Soft cotton, summer-er jonno aram",yes
+Long Kurti,1150,"long kurti | lomba kurti | লং কুর্তি",M | L | XL,in_stock,Floor-length printed kurti,yes
+Three Piece (Lawn),1650,"three piece | 3 piece | থ্রি পিস | lawn",Free size,in_stock,"Lawn fabric, dupatta shoho",yes
+Georgette Three Piece,2450,"georgette | জর্জেট | party three piece",Free size,low,Party wear embroidered,yes
+Kids Frock,650,"frock | ফ্রক | baby frock","2Y | 4Y | 6Y:700 | 8Y:750",in_stock,2-8 bochor-er bachchader jonno,yes
+Silk Saree,3200,"saree | sharee | শাড়ি | silk saree",,in_stock,"Half silk, blouse piece shoho",yes
+Jamdani Saree,6500,"jamdani | জামদানি",,low,Hand-woven Dhakai jamdani,yes
+Men's Panjabi,1350,"panjabi | punjabi | পাঞ্জাবি",M | L | XL | XXL:1450,in_stock,Cotton panjabi,yes
+Eid Special Panjabi,2200,"eid panjabi | ঈদ পাঞ্জাবি",M | L | XL,out,Embroidered (stock sesh),yes
+Hijab (Jersey),350,"hijab | হিজাব | jersey hijab",,in_stock,"Jersey fabric, 10 ta color",yes
+Abaya,2800,"abaya | borka | বোরকা | burka",52 | 54 | 56,in_stock,Dubai cherry fabric,yes
+Leggings,320,"leggings | legging | লেগিংস",Free size,in_stock,Stretchable,yes
+Palazzo Pant,550,"palazzo | plazo | পালাজো",M | L | XL,in_stock,,yes
+Ladies Tops,690,"tops | top | টপস",S | M | L,in_stock,Western tops,yes
+Men's T-Shirt,450,"tshirt | t-shirt | গেঞ্জি | genji",M | L | XL | XXL,in_stock,Cotton round neck,yes
+Polo Shirt,750,"polo | পোলো",M | L | XL,low,,yes
+Ladies Sandal,980,"sandal | স্যান্ডেল | juta",36 | 37 | 38 | 39 | 40,in_stock,Comfortable flat sandal,yes
+Gents Loafer,1850,"loafer | লোফার | shoe | juta",40 | 41 | 42 | 43 | 44,in_stock,Synthetic leather,yes
+Ladies Bag,1250,"bag | ব্যাগ | purse | hand bag",,in_stock,"Side bag, 3 ta color",yes
+Old Winter Shawl,900,"shawl | শাল | chadar",,out,Purono collection (bondho),no
