@@ -21,6 +21,13 @@ html, body {
     -webkit-font-smoothing: antialiased;
 }
 
+/* Blazor FocusOnNavigate page load-e h1-e focus dey (screen reader-er jonno).
+   Focus thakbe, kintu heading-er charpashe outline box dekhabo na. */
+h1:focus,
+h1:focus-visible {
+    outline: none;
+}
+
 /* ---------- Brand ---------- */
 .rd-brand {
     font-weight: 700;
