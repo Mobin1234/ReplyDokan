@@ -1,21 +1,32 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using Microsoft.Extensions.Configuration;
 using ReplyDokan.Core.Tenants;
 
 namespace ReplyDokan.Infrastructure.Persistence;
 
 /// <summary>
 /// Shudhu `dotnet ef` command-er jonno (migrations add / database update).
-/// Connection string: env var ConnectionStrings__Default, na thakle local dev LocalDB.
+/// Connection string ager-porer kromey:
+///   1. env var ConnectionStrings__Default
+///   2. Web project-er user-secrets (app je DB use kore, migration-o shei DB-te jay)
+///   3. LocalDB default
 /// </summary>
 public class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<AppDbContext>
 {
+    private const string WebUserSecretsId = "replydokan-web-dev";
+
     private const string LocalDev =
         @"Server=(localdb)\MSSQLLocalDB;Database=ReplyDokan;Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True";
 
     public AppDbContext CreateDbContext(string[] args)
     {
-        var cs = Environment.GetEnvironmentVariable("ConnectionStrings__Default") ?? LocalDev;
+        var config = new ConfigurationBuilder()
+            .AddUserSecrets(WebUserSecretsId)
+            .AddEnvironmentVariables()
+            .Build();
+
+        var cs = config.GetConnectionString("Default") ?? LocalDev;
         var options = new DbContextOptionsBuilder<AppDbContext>()
             .UseSqlServer(cs)
             .Options;
