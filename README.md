@@ -32,6 +32,17 @@ docker-compose.dev.yml        (Pore) SQL Server + Seq container
 
 Docker (Seq log UI, Testcontainers test) pore lagbe — deploy-er age.
 
+### Shomosya: "An error occurred using the connection to database 'ReplyDokan'"
+
+LocalDB instance restart/recreate hole database-er attach hariye jete pare (file `C:\Users\<user>\ReplyDokan.mdf` thake).
+Thekate, ei machine-e connection string-e file path dao (user-secrets, repo-te jay na):
+
+```
+dotnet user-secrets --project src/ReplyDokan.Web set "ConnectionStrings:Default" "Server=(localdb)\MSSQLLocalDB;Database=ReplyDokan;AttachDbFileName=C:\Users\<user>\ReplyDokan.mdf;Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True"
+```
+
+Tahole database attach na thakle app nijei file theke attach kore.
+
 ## Notun migration
 
 ```
