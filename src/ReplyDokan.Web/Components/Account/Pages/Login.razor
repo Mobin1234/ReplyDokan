@@ -8,36 +8,39 @@
 
 <PageTitle>Log in · ReplyDokan</PageTitle>
 
-<h1 class="auth-title">Log in</h1>
+<header class="auth-header">
+    <h1 class="auth-title">Welcome back</h1>
+    <p class="auth-sub">Log in to manage your shop's replies and orders.</p>
+</header>
 
 <StatusMessage Message="@errorMessage" />
 
-<EditForm Model="Input" method="post" OnValidSubmit="LoginUser" FormName="login">
+<EditForm Model="Input" method="post" OnValidSubmit="LoginUser" FormName="login" class="auth-fields">
     <DataAnnotationsValidator />
 
     <div class="field">
-        <label for="Input.Email">Email</label>
-        <InputText @bind-Value="Input.Email" id="Input.Email" autocomplete="username" aria-required="true" placeholder="you@example.com" />
+        <label for="Input.Email">Email address</label>
+        <InputText @bind-Value="Input.Email" id="Input.Email" type="email" autocomplete="username" aria-required="true" placeholder="you@example.com" />
         <ValidationMessage For="() => Input.Email" />
     </div>
 
     <div class="field">
         <label for="Input.Password">Password</label>
-        <InputText type="password" @bind-Value="Input.Password" id="Input.Password" autocomplete="current-password" aria-required="true" />
+        <InputText type="password" @bind-Value="Input.Password" id="Input.Password" autocomplete="current-password" aria-required="true" placeholder="Enter your password" />
         <ValidationMessage For="() => Input.Password" />
     </div>
 
-    <label class="check">
-        <InputCheckbox @bind-Value="Input.RememberMe" /> Remember me
-    </label>
+    <div class="auth-row">
+        <label class="check">
+            <InputCheckbox @bind-Value="Input.RememberMe" /> Remember me
+        </label>
+        <a href="Account/ForgotPassword" class="auth-link">Forgot password?</a>
+    </div>
 
     <button type="submit" class="btn-primary">Log in</button>
 </EditForm>
 
-<div class="auth-links">
-    <a href="Account/ForgotPassword">Forgot your password?</a>
-    <a href="Account/Register">Create an account</a>
-</div>
+<p class="auth-switch">New to ReplyDokan? <a href="Account/Register" class="auth-link">Create an account</a></p>
 
 @code {
     private string? errorMessage;

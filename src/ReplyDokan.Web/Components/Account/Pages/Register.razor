@@ -9,12 +9,14 @@
 
 <PageTitle>Create account · ReplyDokan</PageTitle>
 
-<h1 class="auth-title">Start your free trial</h1>
-<p class="auth-sub">@TenantRegistrationService.TrialDays days free. No card required.</p>
+<header class="auth-header">
+    <h1 class="auth-title">Create your account</h1>
+    <p class="auth-sub">Start your @TenantRegistrationService.TrialDays-day free trial. No card required.</p>
+</header>
 
 <StatusMessage Message="@Message" />
 
-<EditForm Model="Input" method="post" OnValidSubmit="RegisterUser" FormName="register">
+<EditForm Model="Input" method="post" OnValidSubmit="RegisterUser" FormName="register" class="auth-fields">
     <DataAnnotationsValidator />
 
     <div class="field">
@@ -24,8 +26,8 @@
     </div>
 
     <div class="field">
-        <label for="Input.Email">Email</label>
-        <InputText @bind-Value="Input.Email" id="Input.Email" autocomplete="username" aria-required="true" placeholder="you@example.com" />
+        <label for="Input.Email">Email address</label>
+        <InputText @bind-Value="Input.Email" id="Input.Email" type="email" autocomplete="username" aria-required="true" placeholder="you@example.com" />
         <ValidationMessage For="() => Input.Email" />
     </div>
 
@@ -45,9 +47,7 @@
     <button type="submit" class="btn-primary">Create account</button>
 </EditForm>
 
-<div class="auth-links">
-    <a href="Account/Login">Already have an account? Log in</a>
-</div>
+<p class="auth-switch">Already have an account? <a href="Account/Login" class="auth-link">Log in</a></p>
 
 @code {
     private IEnumerable<IdentityError>? identityErrors;
