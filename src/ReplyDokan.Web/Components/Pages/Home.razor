@@ -16,43 +16,43 @@
 }
 else
 {
-    <MudText Typo="Typo.h4">Assalamu alaikum, @tenant.ShopName</MudText>
-    <MudText Typo="Typo.body1" Class="mud-text-secondary mb-6">Aajker hishab ekhane dekhaben (Phase 8.4).</MudText>
+    <MudText Typo="Typo.h4">Welcome, @tenant.ShopName</MudText>
+    <MudText Typo="Typo.body1" Class="mud-text-secondary mb-6">Here's how your shop is doing today.</MudText>
 
     @if (tenant.Status == TenantStatus.Trial)
     {
         var daysLeft = tenant.TrialDaysLeft(Clock.GetUtcNow());
         <MudAlert Severity="@(daysLeft <= 3 ? Severity.Warning : Severity.Info)" Class="mb-6" Variant="Variant.Outlined">
-            Free trial: aro <b>@daysLeft din</b> baki (@tenant.TrialEndsAt.ToLocalTime().ToString("dd MMM yyyy") porjonto).
+            Free trial: <b>@daysLeft @(daysLeft == 1 ? "day" : "days")</b> left (until @tenant.TrialEndsAt.ToLocalTime().ToString("dd MMM yyyy")).
         </MudAlert>
     }
 
     <MudGrid>
         <MudItem xs="12" sm="4">
             <MudPaper Outlined="true" Class="pa-4">
-                <MudText Typo="Typo.overline">Aajker message</MudText>
+                <MudText Typo="Typo.overline">Messages today</MudText>
                 <MudText Typo="Typo.h4">0</MudText>
             </MudPaper>
         </MudItem>
         <MudItem xs="12" sm="4">
             <MudPaper Outlined="true" Class="pa-4">
-                <MudText Typo="Typo.overline">Aajker order</MudText>
+                <MudText Typo="Typo.overline">Orders today</MudText>
                 <MudText Typo="Typo.h4">0</MudText>
             </MudPaper>
         </MudItem>
         <MudItem xs="12" sm="4">
             <MudPaper Outlined="true" Class="pa-4">
-                <MudText Typo="Typo.overline">Aajker bikri</MudText>
+                <MudText Typo="Typo.overline">Sales today</MudText>
                 <MudText Typo="Typo.h4">৳0</MudText>
             </MudPaper>
         </MudItem>
     </MudGrid>
 
-    <MudText Typo="Typo.h6" Class="mt-8 mb-2">Shuru korte</MudText>
+    <MudText Typo="Typo.h6" Class="mt-8 mb-2">Getting started</MudText>
     <MudList T="string" Dense="true">
-        <MudListItem Icon="@Icons.Custom.Brands.Facebook">Facebook page connect korun (Phase 3)</MudListItem>
-        <MudListItem Icon="@Icons.Material.Outlined.Inventory2" Href="products">Product jog korun (Phase 2)</MudListItem>
-        <MudListItem Icon="@Icons.Material.Outlined.LocalShipping">Delivery charge set korun (Phase 2)</MudListItem>
+        <MudListItem Icon="@Icons.Custom.Brands.Facebook">Connect your Facebook page (coming soon)</MudListItem>
+        <MudListItem Icon="@Icons.Material.Outlined.Inventory2" Href="products">Add your products</MudListItem>
+        <MudListItem Icon="@Icons.Material.Outlined.LocalShipping" Href="settings">Set delivery charges and payment info</MudListItem>
     </MudList>
 }
 

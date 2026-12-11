@@ -9,7 +9,7 @@
 <PageTitle>Settings · ReplyDokan</PageTitle>
 
 <MudText Typo="Typo.h4">Settings</MudText>
-<MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">Ei tottho AI customer-ke uttor dite use korbe.</MudText>
+<MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">The AI uses this information when replying to customers.</MudText>
 
 @if (settings is null)
 {
@@ -20,11 +20,11 @@ else
     <MudGrid Spacing="4">
         <MudItem xs="12" md="6">
             <MudPaper Outlined="true" Class="pa-4">
-                <MudText Typo="Typo.h6" Class="mb-3">Delivery charge</MudText>
+                <MudText Typo="Typo.h6" Class="mb-3">Delivery charges</MudText>
                 <MudStack Row="true" Spacing="3">
-                    <MudNumericField T="decimal" @bind-Value="settings.DeliveryChargeInsideDhaka" Label="Dhaka-r bhitore"
+                    <MudNumericField T="decimal" @bind-Value="settings.DeliveryChargeInsideDhaka" Label="Inside Dhaka"
                                      Adornment="Adornment.Start" AdornmentText="৳" Min="0" HideSpinButtons="true" Variant="Variant.Outlined" />
-                    <MudNumericField T="decimal" @bind-Value="settings.DeliveryChargeOutsideDhaka" Label="Dhaka-r baire"
+                    <MudNumericField T="decimal" @bind-Value="settings.DeliveryChargeOutsideDhaka" Label="Outside Dhaka"
                                      Adornment="Adornment.Start" AdornmentText="৳" Min="0" HideSpinButtons="true" Variant="Variant.Outlined" />
                 </MudStack>
             </MudPaper>
@@ -32,22 +32,22 @@ else
             <MudPaper Outlined="true" Class="pa-4 mt-4">
                 <MudText Typo="Typo.h6" Class="mb-3">Payment</MudText>
                 <MudTextField @bind-Value="settings.PaymentInfo" Label="Payment info" Lines="3" Variant="Variant.Outlined" Counter="1000" MaxLength="1000"
-                              Placeholder="jemon: bKash/Nagad 01XXXXXXXXX (personal). Cash on delivery available. Advance shudhu Dhaka-r baire." />
+                              Placeholder="e.g. bKash/Nagad 01XXXXXXXXX (personal). Cash on delivery available. Advance payment required outside Dhaka." />
             </MudPaper>
         </MudItem>
 
         <MudItem xs="12" md="6">
             <MudPaper Outlined="true" Class="pa-4">
                 <MudText Typo="Typo.h6" Class="mb-3">FAQ</MudText>
-                <MudTextField @bind-Value="settings.ExtraFaq" Label="Customer prayi ja jiggesh kore" Lines="6" Variant="Variant.Outlined" Counter="4000" MaxLength="4000"
-                              Placeholder="Delivery koto din? Dhaka 1-2 din, baire 3-5 din.&#10;Return? Product-e shomosya thakle 3 diner moddhe exchange." />
+                <MudTextField @bind-Value="settings.ExtraFaq" Label="Questions customers often ask" Lines="6" Variant="Variant.Outlined" Counter="4000" MaxLength="4000"
+                              Placeholder="How long is delivery? Dhaka 1-2 days, outside Dhaka 3-5 days.&#10;Returns? Exchange within 3 days if there's a problem with the product." />
             </MudPaper>
 
             <MudPaper Outlined="true" Class="pa-4 mt-4">
                 <MudText Typo="Typo.h6" Class="mb-1">Facebook comment auto-reply</MudText>
-                <MudSwitch T="bool" @bind-Value="settings.CommentReplyEnabled" Color="Color.Primary">Comment-e auto-reply chalu</MudSwitch>
+                <MudSwitch T="bool" @bind-Value="settings.CommentReplyEnabled" Color="Color.Primary">Auto-reply to comments</MudSwitch>
                 <MudTextField @bind-Value="settings.CommentReplyTemplate" Label="Public reply" Variant="Variant.Outlined" Counter="500" MaxLength="500"
-                              HelperText="{name} = je comment korche tar naam" Class="mt-2" Disabled="!settings.CommentReplyEnabled" />
+                              HelperText="{name} = the commenter's name" Class="mt-2" Disabled="!settings.CommentReplyEnabled" />
                 <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-2">
                     Preview: “@settings.RenderCommentReply("Rupa")”
                 </MudText>
@@ -61,14 +61,14 @@ else
     }
 
     <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-4" OnClick="SaveAsync" Disabled="saving">
-        @(saving ? "Save hocche..." : "Save korun")
+        @(saving ? "Saving..." : "Save")
     </MudButton>
 
     <MudText Typo="Typo.h6" Class="mt-8 mb-2">Account</MudText>
     <MudPaper Outlined="true" Class="pa-4">
         <MudButton Href="Account/Manage/ChangePassword" Variant="Variant.Outlined" Color="Color.Primary"
                    StartIcon="@Icons.Material.Outlined.Key">
-            Password bodlan
+            Change password
         </MudButton>
     </MudPaper>
 }
@@ -88,7 +88,7 @@ else
         try
         {
             var result = await SettingsService.SaveAsync(settings);
-            if (result.Succeeded) Snackbar.Add("Settings save hoyeche", Severity.Success);
+            if (result.Succeeded) Snackbar.Add("Settings saved", Severity.Success);
             else error = result.Error;
         }
         finally

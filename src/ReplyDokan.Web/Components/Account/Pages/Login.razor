@@ -6,9 +6,9 @@
 @inject ILogger<Login> Logger
 @inject IdentityRedirectManager RedirectManager
 
-<PageTitle>Login · ReplyDokan</PageTitle>
+<PageTitle>Log in · ReplyDokan</PageTitle>
 
-<h1 class="auth-title">Login korun</h1>
+<h1 class="auth-title">Log in</h1>
 
 <StatusMessage Message="@errorMessage" />
 
@@ -17,7 +17,7 @@
 
     <div class="field">
         <label for="Input.Email">Email</label>
-        <InputText @bind-Value="Input.Email" id="Input.Email" autocomplete="username" aria-required="true" placeholder="apnar@email.com" />
+        <InputText @bind-Value="Input.Email" id="Input.Email" autocomplete="username" aria-required="true" placeholder="you@example.com" />
         <ValidationMessage For="() => Input.Email" />
     </div>
 
@@ -28,15 +28,15 @@
     </div>
 
     <label class="check">
-        <InputCheckbox @bind-Value="Input.RememberMe" /> Mone rakho
+        <InputCheckbox @bind-Value="Input.RememberMe" /> Remember me
     </label>
 
-    <button type="submit" class="btn-primary">Login</button>
+    <button type="submit" class="btn-primary">Log in</button>
 </EditForm>
 
 <div class="auth-links">
-    <a href="Account/ForgotPassword">Password bhule gechen?</a>
-    <a href="Account/Register">Notun account khulun</a>
+    <a href="Account/ForgotPassword">Forgot your password?</a>
+    <a href="Account/Register">Create an account</a>
 </div>
 
 @code {
@@ -79,18 +79,18 @@
         }
         else
         {
-            errorMessage = "Error: Email ba password bhul.";
+            errorMessage = "Error: Incorrect email or password.";
             Input.Password = ""; // password HTML-e ferot pathabo na
         }
     }
 
     private sealed class InputModel
     {
-        [Required(ErrorMessage = "Email din")]
-        [EmailAddress(ErrorMessage = "Shothik email din")]
+        [Required(ErrorMessage = "Email is required")]
+        [EmailAddress(ErrorMessage = "Enter a valid email address")]
         public string Email { get; set; } = "";
 
-        [Required(ErrorMessage = "Password din")]
+        [Required(ErrorMessage = "Password is required")]
         [DataType(DataType.Password)]
         public string Password { get; set; } = "";
 

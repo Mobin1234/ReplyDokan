@@ -7,10 +7,10 @@
 @inject ILogger<Register> Logger
 @inject IdentityRedirectManager RedirectManager
 
-<PageTitle>Account khulun · ReplyDokan</PageTitle>
+<PageTitle>Create account · ReplyDokan</PageTitle>
 
-<h1 class="auth-title">Free trial shuru korun</h1>
-<p class="auth-sub">@TenantRegistrationService.TrialDays din free. Card lagbe na.</p>
+<h1 class="auth-title">Start your free trial</h1>
+<p class="auth-sub">@TenantRegistrationService.TrialDays days free. No card required.</p>
 
 <StatusMessage Message="@Message" />
 
@@ -18,35 +18,35 @@
     <DataAnnotationsValidator />
 
     <div class="field">
-        <label for="Input.ShopName">Shop / Page-er naam</label>
-        <InputText @bind-Value="Input.ShopName" id="Input.ShopName" aria-required="true" placeholder="jemon: Rupa Fashion House" />
+        <label for="Input.ShopName">Shop / Page name</label>
+        <InputText @bind-Value="Input.ShopName" id="Input.ShopName" aria-required="true" placeholder="e.g. Rupa Fashion House" />
         <ValidationMessage For="() => Input.ShopName" />
     </div>
 
     <div class="field">
         <label for="Input.Email">Email</label>
-        <InputText @bind-Value="Input.Email" id="Input.Email" autocomplete="username" aria-required="true" placeholder="apnar@email.com" />
+        <InputText @bind-Value="Input.Email" id="Input.Email" autocomplete="username" aria-required="true" placeholder="you@example.com" />
         <ValidationMessage For="() => Input.Email" />
     </div>
 
     <div class="field">
         <label for="Input.Password">Password</label>
         <InputText type="password" @bind-Value="Input.Password" id="Input.Password" autocomplete="new-password" aria-required="true" />
-        <small>Kompokkhe 8 okkhor, ekta number shoho</small>
+        <small>At least 8 characters, including a number</small>
         <ValidationMessage For="() => Input.Password" />
     </div>
 
     <div class="field">
-        <label for="Input.ConfirmPassword">Password abar likhun</label>
+        <label for="Input.ConfirmPassword">Confirm password</label>
         <InputText type="password" @bind-Value="Input.ConfirmPassword" id="Input.ConfirmPassword" autocomplete="new-password" aria-required="true" />
         <ValidationMessage For="() => Input.ConfirmPassword" />
     </div>
 
-    <button type="submit" class="btn-primary">Account khulun</button>
+    <button type="submit" class="btn-primary">Create account</button>
 </EditForm>
 
 <div class="auth-links">
-    <a href="Account/Login">Already account ache? Login korun</a>
+    <a href="Account/Login">Already have an account? Log in</a>
 </div>
 
 @code {
@@ -83,21 +83,21 @@
 
     private sealed class InputModel
     {
-        [Required(ErrorMessage = "Shop-er naam din")]
-        [StringLength(120, MinimumLength = 2, ErrorMessage = "Naam 2-120 okkhor-er moddhe hobe")]
+        [Required(ErrorMessage = "Shop name is required")]
+        [StringLength(120, MinimumLength = 2, ErrorMessage = "Shop name must be 2–120 characters")]
         public string ShopName { get; set; } = "";
 
-        [Required(ErrorMessage = "Email din")]
-        [EmailAddress(ErrorMessage = "Shothik email din")]
+        [Required(ErrorMessage = "Email is required")]
+        [EmailAddress(ErrorMessage = "Enter a valid email address")]
         public string Email { get; set; } = "";
 
-        [Required(ErrorMessage = "Password din")]
-        [StringLength(100, MinimumLength = 8, ErrorMessage = "Password kompokkhe 8 okkhor")]
+        [Required(ErrorMessage = "Password is required")]
+        [StringLength(100, MinimumLength = 8, ErrorMessage = "Password must be at least 8 characters")]
         [DataType(DataType.Password)]
         public string Password { get; set; } = "";
 
         [DataType(DataType.Password)]
-        [Compare(nameof(Password), ErrorMessage = "Duita password mileni")]
+        [Compare(nameof(Password), ErrorMessage = "Passwords do not match")]
         public string ConfirmPassword { get; set; } = "";
     }
 }

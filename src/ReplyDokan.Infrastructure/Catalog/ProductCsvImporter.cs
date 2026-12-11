@@ -50,7 +50,7 @@ public sealed class ProductCsvImporter(IAppDbContextFactory dbFactory, TimeProvi
 
         if (!csv.MoveNext())
         {
-            errors.Add(new ImportError(1, "File khali, ba prothom line-e header (name, price, ...) nai."));
+            errors.Add(new ImportError(1, "The file is empty, or the first line is not a header row (name, price, ...)."));
             return new ImportPreview(rows, errors);
         }
 
@@ -60,7 +60,7 @@ public sealed class ProductCsvImporter(IAppDbContextFactory dbFactory, TimeProvi
             headerIndex.TryAdd(csv.Current.Fields[i].Trim(), i);
 
         foreach (var r in Required.Where(r => !headerIndex.ContainsKey(r)))
-            errors.Add(new ImportError(csv.Current.Line, $"'{r}' column nai. Dorkari column: name, price."));
+            errors.Add(new ImportError(csv.Current.Line, $"Missing '{r}' column. Required columns: name, price."));
         if (errors.Count > 0) return new ImportPreview(rows, errors);
 
         var seenNames = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -71,7 +71,7 @@ public sealed class ProductCsvImporter(IAppDbContextFactory dbFactory, TimeProvi
             var line = record.Line;
             if (rows.Count + errors.Count >= MaxRows)
             {
-                errors.Add(new ImportError(line, $"Ekbare {MaxRows} tar beshi product import kora jabe na."));
+                errors.Add(new ImportError(line, $"You can import at most {MaxRows} products at a time."));
                 break;
             }
 
@@ -81,28 +81,28 @@ public sealed class ProductCsvImporter(IAppDbContextFactory dbFactory, TimeProvi
             var rowErrors = new List<string>();
 
             var name = (Get("name") ?? string.Empty).Trim();
-            if (name.Length == 0) rowErrors.Add("naam khali");
-            else if (name.Length > 200) rowErrors.Add("naam 200 okkhor-er beshi");
-            else if (seenNames.TryGetValue(name, out var firstLine)) rowErrors.Add($"'{name}' naam line {firstLine}-eo ache");
+            if (name.Length == 0) rowErrors.Add("name is empty");
+            else if (name.Length > 200) rowErrors.Add("name is longer than 200 characters");
+            else if (seenNames.TryGetValue(name, out var firstLine)) rowErrors.Add($"'{name}' also appears on line {firstLine}");
             else seenNames[name] = line;
 
             var priceText = Get("price");
             if (!ProductText.TryParsePrice(priceText, out var price))
-                rowErrors.Add($"dam '{priceText}' bujha jayni");
+                rowErrors.Add($"price '{priceText}' is not a valid number");
 
             var variants = ProductText.ParseVariants(Get("sizes"), out var variantErrors);
             rowErrors.AddRange(variantErrors);
 
             var stockText = Get("stock");
             if (!ProductText.TryParseStock(stockText, out var stock))
-                rowErrors.Add($"stock '{stockText}' bujha jayni (in_stock / low / out)");
+                rowErrors.Add($"stock '{stockText}' is not recognised (use in_stock / low / out)");
 
             var activeText = Get("active");
             if (!ProductText.TryParseBool(activeText, defaultValue: true, out var isActive))
-                rowErrors.Add($"active '{activeText}' bujha jayni (yes / no)");
+                rowErrors.Add($"active '{activeText}' is not recognised (use yes / no)");
 
             var description = Get("description")?.Trim();
-            if (description?.Length > 2000) rowErrors.Add("description 2000 okkhor-er beshi");
+            if (description?.Length > 2000) rowErrors.Add("description is longer than 2000 characters");
 
             if (rowErrors.Count > 0)
             {
@@ -116,7 +116,7 @@ public sealed class ProductCsvImporter(IAppDbContextFactory dbFactory, TimeProvi
         }
 
         if (rows.Count == 0 && errors.Count == 0)
-            errors.Add(new ImportError(2, "Header-er niche kono product nai."));
+            errors.Add(new ImportError(2, "There are no products below the header row."));
 
         return new ImportPreview(rows, errors);
     }

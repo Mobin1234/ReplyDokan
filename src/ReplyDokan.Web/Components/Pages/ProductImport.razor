@@ -7,42 +7,42 @@
 @inject NavigationManager Nav
 @inject ISnackbar Snackbar
 
-<PageTitle>CSV import · ReplyDokan</PageTitle>
+<PageTitle>Import products · ReplyDokan</PageTitle>
 
 <MudBreadcrumbs Items="breadcrumbs" Class="px-0 pt-0" />
-<MudText Typo="Typo.h4" Class="mb-4">CSV theke product import</MudText>
+<MudText Typo="Typo.h4" Class="mb-4">Import products from CSV</MudText>
 
 <MudPaper Outlined="true" Class="pa-4 mb-4">
-    <MudText Typo="Typo.h6" Class="mb-1">1. File banan</MudText>
+    <MudText Typo="Typo.h6" Class="mb-1">1. Prepare your file</MudText>
     <MudText Typo="Typo.body2" Class="mb-2">
-        Excel/Google Sheets-e ei column gulo rakhun. <b>name</b> ar <b>price</b> lagbei, baki optional:
+        Use these columns in Excel or Google Sheets. <b>name</b> and <b>price</b> are required; the rest are optional:
     </MudText>
     <MudSimpleTable Dense="true" Outlined="true" Class="mb-3">
         <tbody>
-            <tr><td><code>name</code></td><td>Product-er naam (ek naam dubar na)</td></tr>
-            <tr><td><code>price</code></td><td>850, ৳1,250, ৮৫০ — shob cholbe</td></tr>
+            <tr><td><code>name</code></td><td>Product name (must be unique)</td></tr>
+            <tr><td><code>price</code></td><td>850, ৳1,250 or ৮৫০ — all work</td></tr>
             <tr><td><code>aliases</code></td><td><code>kurti | কুর্তি | long kurti</code></td></tr>
-            <tr><td><code>sizes</code></td><td><code>M | L | XL:950</code> (XL-er dam 950)</td></tr>
+            <tr><td><code>sizes</code></td><td><code>M | L | XL:950</code> (XL costs 950)</td></tr>
             <tr><td><code>stock</code></td><td><code>in_stock</code>, <code>low</code>, <code>out</code></td></tr>
             <tr><td><code>description</code>, <code>active</code></td><td>Description; active = yes / no</td></tr>
         </tbody>
     </MudSimpleTable>
     <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">
-        Excel-e save korar shomoy <b>"CSV UTF-8 (Comma delimited)"</b> bachai korun, na hole Bangla lekha bhenge jabe.
-        Ager naam-er product thakle seta update hobe, notun hobe na.
+        In Excel, save as <b>"CSV UTF-8 (Comma delimited)"</b> so Bangla text isn't garbled.
+        Products with a name that already exists will be updated, not duplicated.
     </MudText>
     <MudButton Href="samples/products-sample.csv" Variant="Variant.Outlined" Color="Color.Primary"
                StartIcon="@Icons.Material.Outlined.Download" download="replydokan-products-sample.csv">
-        Sample CSV download (20 product)
+        Download sample CSV (20 products)
     </MudButton>
 </MudPaper>
 
 <MudPaper Outlined="true" Class="pa-4 mb-4">
-    <MudText Typo="Typo.h6" Class="mb-2">2. File upload korun</MudText>
+    <MudText Typo="Typo.h6" Class="mb-2">2. Upload</MudText>
     <label class="rd-file-drop">
         <InputFile OnChange="OnFileSelected" accept=".csv,text/csv" />
         <MudIcon Icon="@Icons.Material.Outlined.UploadFile" Color="Color.Primary" />
-        <span>@(fileName ?? "CSV file bachai korun (max 1 MB)")</span>
+        <span>@(fileName ?? "Choose a CSV file (max 1 MB)")</span>
     </label>
     @if (fileError is not null)
     {
@@ -53,15 +53,15 @@
 @if (preview is not null)
 {
     <MudPaper Outlined="true" Class="pa-4">
-        <MudText Typo="Typo.h6" Class="mb-2">3. Check kore import korun</MudText>
+        <MudText Typo="Typo.h6" Class="mb-2">3. Review and import</MudText>
 
         @if (preview.Errors.Count > 0)
         {
             <MudAlert Severity="Severity.Error" Class="mb-3">
-                @preview.Errors.Count ta line-e bhul ache. Thik kore abar upload korun — bhul thakle kono product import hobe na.
+                @preview.Errors.Count @(preview.Errors.Count == 1 ? "line has" : "lines have") errors. Fix them and upload again — nothing is imported while errors remain.
             </MudAlert>
             <MudSimpleTable Dense="true" Outlined="true" Class="mb-3">
-                <thead><tr><th>Line</th><th>Shomosya</th></tr></thead>
+                <thead><tr><th>Line</th><th>Problem</th></tr></thead>
                 <tbody>
                     @foreach (var e in preview.Errors.Take(50))
                     {
@@ -72,13 +72,13 @@
         }
         else
         {
-            <MudAlert Severity="Severity.Success" Class="mb-3">@preview.Rows.Count ta product ready. Niche dekhe "Import korun" chapun.</MudAlert>
+            <MudAlert Severity="Severity.Success" Class="mb-3">@preview.Rows.Count @(preview.Rows.Count == 1 ? "product is" : "products are") ready. Review them below, then click Import.</MudAlert>
         }
 
         @if (preview.Rows.Count > 0)
         {
             <MudSimpleTable Dense="true" Outlined="true" Hover="true" Class="mb-3" Style="max-height:420px; overflow:auto">
-                <thead><tr><th>Line</th><th>Naam</th><th>Dam</th><th>Alias</th><th>Size</th><th>Stock</th><th>Active</th></tr></thead>
+                <thead><tr><th>Line</th><th>Name</th><th>Price</th><th>Aliases</th><th>Sizes</th><th>Stock</th><th>Active</th></tr></thead>
                 <tbody>
                     @foreach (var r in preview.Rows)
                     {
@@ -89,7 +89,7 @@
                             <td>@string.Join(", ", r.Aliases)</td>
                             <td>@ProductText.FormatVariants(r.Variants)</td>
                             <td><StockChip Status="r.StockStatus" /></td>
-                            <td>@(r.IsActive ? "Ha" : "Na")</td>
+                            <td>@(r.IsActive ? "Yes" : "No")</td>
                         </tr>
                     }
                 </tbody>
@@ -98,9 +98,9 @@
 
         <MudStack Row="true" Spacing="2">
             <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="!preview.CanImport || importing" OnClick="ImportAsync">
-                @(importing ? "Import hocche..." : $"{preview.Rows.Count} ta product import korun")
+                @(importing ? "Importing..." : $"Import {preview.Rows.Count} {(preview.Rows.Count == 1 ? "product" : "products")}")
             </MudButton>
-            <MudButton Href="products" Variant="Variant.Text">Batil</MudButton>
+            <MudButton Href="products" Variant="Variant.Text">Cancel</MudButton>
         </MudStack>
     </MudPaper>
 }
@@ -110,7 +110,7 @@
     private string? fileName, fileError;
     private bool importing;
 
-    private readonly List<BreadcrumbItem> breadcrumbs = [new("Products", "products"), new("CSV import", null, disabled: true)];
+    private readonly List<BreadcrumbItem> breadcrumbs = [new("Products", "products"), new("Import", null, disabled: true)];
 
     private async Task OnFileSelected(InputFileChangeEventArgs e)
     {
@@ -120,13 +120,13 @@
 
         if (e.File.Size > ProductCsvImporter.MaxFileBytes)
         {
-            fileError = "File 1 MB-er beshi. Choto kore (ba bhag kore) abar din.";
+            fileError = "The file is larger than 1 MB. Please make it smaller or split it into several files.";
             return;
         }
 
         try
         {
-            // Stream ta memory-te niye parse (choto file).
+            // Choto file, tai memory-te niye parse.
             await using var upload = e.File.OpenReadStream(ProductCsvImporter.MaxFileBytes);
             using var ms = new MemoryStream();
             await upload.CopyToAsync(ms);
@@ -135,7 +135,7 @@
         }
         catch (Exception ex)
         {
-            fileError = $"File porte parini: {ex.Message}";
+            fileError = $"Couldn't read the file: {ex.Message}";
         }
     }
 
@@ -146,12 +146,12 @@
         try
         {
             var outcome = await Importer.ImportAsync(preview.Rows);
-            Snackbar.Add($"Import shesh: {outcome.Created} ta notun, {outcome.Updated} ta update", Severity.Success);
+            Snackbar.Add($"Import complete: {outcome.Created} added, {outcome.Updated} updated", Severity.Success);
             Nav.NavigateTo("products");
         }
         catch (Exception ex)
         {
-            Snackbar.Add($"Import hoyni: {ex.Message}", Severity.Error);
+            Snackbar.Add($"Import failed: {ex.Message}", Severity.Error);
         }
         finally
         {

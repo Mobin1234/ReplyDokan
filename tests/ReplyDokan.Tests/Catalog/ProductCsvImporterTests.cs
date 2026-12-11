@@ -36,7 +36,7 @@ public class ProductCsvImporterTests
         Assert.Equal(850, kurti.Price);
         Assert.Contains("কুর্তি", kurti.Aliases);
         Assert.Equal(950, kurti.PriceFor("XL"));
-        Assert.Equal("Soft cotton, summer-er jonno aram", kurti.Description);
+        Assert.Equal("Soft cotton, comfortable for summer", kurti.Description);
 
         Assert.Equal(StockStatus.OutOfStock, products.Single(p => p.Name == "Eid Special Panjabi").StockStatus);
         Assert.False(products.Single(p => p.Name == "Old Winter Shawl").IsActive);
@@ -67,8 +67,8 @@ public class ProductCsvImporterTests
 
         Assert.False(preview.CanImport);
         Assert.Equal([3, 4, 5, 6], preview.Errors.Select(e => e.Line));
-        Assert.Contains("naam khali", preview.Errors[0].Message);
-        Assert.Contains("dam 'abc'", preview.Errors[1].Message);
+        Assert.Contains("name is empty", preview.Errors[0].Message);
+        Assert.Contains("price 'abc'", preview.Errors[1].Message);
         Assert.Contains("line 2", preview.Errors[2].Message);
         Assert.Contains("stock 'maybe'", preview.Errors[3].Message);
     }
@@ -80,7 +80,7 @@ public class ProductCsvImporterTests
         var preview = sp.GetRequiredService<ProductCsvImporter>().Parse(Csv("name,aliases\nKurti,kurti\n"));
 
         Assert.Single(preview.Errors);
-        Assert.Contains("'price' column nai", preview.Errors[0].Message);
+        Assert.Contains("Missing 'price' column", preview.Errors[0].Message);
     }
 
     [Fact]

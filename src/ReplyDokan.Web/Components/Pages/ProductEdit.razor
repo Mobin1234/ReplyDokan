@@ -9,14 +9,14 @@
 @inject NavigationManager Nav
 @inject ISnackbar Snackbar
 
-<PageTitle>@(IsNew ? "Notun product" : "Product edit") · ReplyDokan</PageTitle>
+<PageTitle>@(IsNew ? "New product" : "Edit product") · ReplyDokan</PageTitle>
 
 <MudBreadcrumbs Items="breadcrumbs" Class="px-0 pt-0" />
-<MudText Typo="Typo.h4" Class="mb-4">@(IsNew ? "Notun product" : form.Name)</MudText>
+<MudText Typo="Typo.h4" Class="mb-4">@(IsNew ? "New product" : form.Name)</MudText>
 
 @if (notFound)
 {
-    <MudAlert Severity="Severity.Warning">Product ta pawa jayni. <MudLink Href="products">List-e ferot jan</MudLink></MudAlert>
+    <MudAlert Severity="Severity.Warning">Product not found. <MudLink Href="products">Back to products</MudLink></MudAlert>
 }
 else if (loaded)
 {
@@ -25,53 +25,53 @@ else if (loaded)
         <MudGrid Spacing="4">
             <MudItem xs="12" md="7">
                 <MudPaper Outlined="true" Class="pa-4">
-                    <MudText Typo="Typo.h6" Class="mb-2">Mul tottho</MudText>
-                    <MudTextField @bind-Value="form.Name" For="() => form.Name" Label="Product-er naam" Variant="Variant.Outlined" Class="mb-3" />
-                    <MudTextField @bind-Value="form.AliasesText" For="() => form.AliasesText" Label="Customer je naame dake (alias)"
-                                  HelperText="Comma diye alada korun: kurti, কুর্তি, long kurti — AI ei naam gulo chinbe"
+                    <MudText Typo="Typo.h6" Class="mb-2">Details</MudText>
+                    <MudTextField @bind-Value="form.Name" For="() => form.Name" Label="Product name" Variant="Variant.Outlined" Class="mb-3" />
+                    <MudTextField @bind-Value="form.AliasesText" For="() => form.AliasesText" Label="Other names customers use (aliases)"
+                                  HelperText="Separate with commas, e.g. kurti, কুর্তি, long kurti — the AI will recognise these"
                                   Variant="Variant.Outlined" Class="mb-3" />
                     <MudStack Row="true" Spacing="3">
-                        <MudNumericField T="decimal" @bind-Value="form.Price" For="() => form.Price" Label="Dam" Adornment="Adornment.Start"
+                        <MudNumericField T="decimal" @bind-Value="form.Price" For="() => form.Price" Label="Price" Adornment="Adornment.Start"
                                          AdornmentText="৳" Min="0" HideSpinButtons="true" Variant="Variant.Outlined" />
                         <MudSelect T="StockStatus" @bind-Value="form.StockStatus" Label="Stock" Variant="Variant.Outlined">
-                            <MudSelectItem Value="StockStatus.InStock">Ache</MudSelectItem>
-                            <MudSelectItem Value="StockStatus.LowStock">Kom ache</MudSelectItem>
-                            <MudSelectItem Value="StockStatus.OutOfStock">Stock nai</MudSelectItem>
+                            <MudSelectItem Value="StockStatus.InStock">In stock</MudSelectItem>
+                            <MudSelectItem Value="StockStatus.LowStock">Low stock</MudSelectItem>
+                            <MudSelectItem Value="StockStatus.OutOfStock">Out of stock</MudSelectItem>
                         </MudSelect>
                     </MudStack>
                     <MudTextField @bind-Value="form.Description" For="() => form.Description" Label="Description (optional)"
-                                  HelperText="Fabric, color, measurement — AI customer-er prosno-r uttor dite use korbe"
+                                  HelperText="Fabric, colour, measurements — the AI uses this to answer customer questions"
                                   Lines="3" Variant="Variant.Outlined" Class="mt-3" />
                     <MudSwitch T="bool" @bind-Value="form.IsActive" Color="Color.Primary" Class="mt-3">
-                        Active (bondho thakle AI ei product-er kotha bolbe na)
+                        Active (the AI won't mention inactive products)
                     </MudSwitch>
                 </MudPaper>
             </MudItem>
 
             <MudItem xs="12" md="5">
                 <MudPaper Outlined="true" Class="pa-4">
-                    <MudText Typo="Typo.h6">Size / variant</MudText>
-                    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">Dam khali rakhle mul dam (৳@form.Price.ToString("#,0.##")) dhora hobe.</MudText>
+                    <MudText Typo="Typo.h6">Sizes / variants</MudText>
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">Leave a size's price empty to use the base price (৳@form.Price.ToString("#,0.##")).</MudText>
 
                     <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="mb-3">
-                        <MudTextField @bind-Value="quickSizes" Label="Druto jog: M, L, XL" Variant="Variant.Outlined" Margin="Margin.Dense" />
-                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="AddQuickSizes" Disabled="string.IsNullOrWhiteSpace(quickSizes)">Jog</MudButton>
+                        <MudTextField @bind-Value="quickSizes" Label="Quick add" Placeholder="M, L, XL:950" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="AddQuickSizes" Disabled="string.IsNullOrWhiteSpace(quickSizes)">Add</MudButton>
                     </MudStack>
 
                     @foreach (var v in form.Variants)
                     {
                         <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="mb-2 rd-variant-row">
                             <MudTextField @bind-Value="v.Name" Label="Size" Variant="Variant.Outlined" Margin="Margin.Dense" Class="rd-variant-name" />
-                            <MudNumericField T="decimal?" @bind-Value="v.Price" Label="Dam" Adornment="Adornment.Start" AdornmentText="৳"
+                            <MudNumericField T="decimal?" @bind-Value="v.Price" Label="Price" Adornment="Adornment.Start" AdornmentText="৳"
                                              Min="0" HideSpinButtons="true" Variant="Variant.Outlined" Margin="Margin.Dense"
                                              Placeholder="@form.Price.ToString("0.##")" Class="rd-variant-price" />
-                            <MudTooltip Text="@(v.InStock ? "Stock ache" : "Stock nai")">
+                            <MudTooltip Text="@(v.InStock ? "In stock" : "Out of stock")">
                                 <MudSwitch T="bool" @bind-Value="v.InStock" Color="Color.Success" />
                             </MudTooltip>
-                            <MudIconButton Icon="@Icons.Material.Outlined.Close" Size="Size.Small" OnClick="() => form.Variants.Remove(v)" aria-label="Size baad" />
+                            <MudIconButton Icon="@Icons.Material.Outlined.Close" Size="Size.Small" OnClick="() => form.Variants.Remove(v)" aria-label="Remove size" />
                         </MudStack>
                     }
-                    <MudButton StartIcon="@Icons.Material.Filled.Add" OnClick="() => form.Variants.Add(new ProductVariant())" Size="Size.Small">Size jog korun</MudButton>
+                    <MudButton StartIcon="@Icons.Material.Filled.Add" OnClick="() => form.Variants.Add(new ProductVariant())" Size="Size.Small">Add size</MudButton>
                 </MudPaper>
             </MudItem>
         </MudGrid>
@@ -83,9 +83,9 @@ else if (loaded)
 
         <MudStack Row="true" Spacing="2" Class="mt-4">
             <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="saving">
-                @(saving ? "Save hocche..." : "Save korun")
+                @(saving ? "Saving..." : "Save")
             </MudButton>
-            <MudButton Href="products" Variant="Variant.Text">Batil</MudButton>
+            <MudButton Href="products" Variant="Variant.Text">Cancel</MudButton>
         </MudStack>
     </EditForm>
 }
@@ -99,7 +99,7 @@ else if (loaded)
     private string? error;
     private bool loaded, notFound, saving;
 
-    private List<BreadcrumbItem> breadcrumbs => [new("Products", "products"), new(IsNew ? "Notun" : "Edit", null, disabled: true)];
+    private List<BreadcrumbItem> breadcrumbs => [new("Products", "products"), new(IsNew ? "New" : "Edit", null, disabled: true)];
 
     protected override async Task OnInitializedAsync()
     {
@@ -131,7 +131,7 @@ else if (loaded)
             var result = await Products.SaveAsync(form.ToProduct(Id ?? 0));
             if (!result.Succeeded) { error = result.Error; return; }
 
-            Snackbar.Add($"{form.Name.Trim()} save hoyeche", Severity.Success);
+            Snackbar.Add($"{form.Name.Trim()} saved", Severity.Success);
             Nav.NavigateTo("products");
         }
         finally
@@ -142,14 +142,14 @@ else if (loaded)
 
     private sealed class ProductForm
     {
-        [Required(ErrorMessage = "Naam din")]
-        [StringLength(200, ErrorMessage = "Naam 200 okkhor-er beshi hobe na")]
+        [Required(ErrorMessage = "Product name is required")]
+        [StringLength(200, ErrorMessage = "Name can't be longer than 200 characters")]
         public string Name { get; set; } = "";
 
         [StringLength(1000)]
         public string? AliasesText { get; set; }
 
-        [Range(typeof(decimal), "0", "10000000", ErrorMessage = "Dam 0 ba tar beshi din")]
+        [Range(typeof(decimal), "0", "10000000", ErrorMessage = "Price must be 0 or more")]
         public decimal Price { get; set; }
 
         public StockStatus StockStatus { get; set; } = StockStatus.InStock;

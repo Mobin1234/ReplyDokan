@@ -18,13 +18,13 @@ public sealed class ShopSettingsService(IAppDbContextFactory dbFactory, ITenantC
 
     public async Task<SaveResult> SaveAsync(ShopSettings input, CancellationToken ct = default)
     {
-        var tenantId = tenant.TenantId ?? throw new InvalidOperationException("Tenant nai.");
+        var tenantId = tenant.TenantId ?? throw new InvalidOperationException("No shop (tenant) in the current context.");
 
         if (input.DeliveryChargeInsideDhaka < 0 || input.DeliveryChargeOutsideDhaka < 0)
-            return SaveResult.Fail("Delivery charge negative hote pare na.");
+            return SaveResult.Fail("Delivery charges can't be negative.");
         var template = (input.CommentReplyTemplate ?? string.Empty).Trim();
-        if (template.Length == 0) return SaveResult.Fail("Comment reply template khali rakha jabe na.");
-        if (template.Length > 500) return SaveResult.Fail("Comment reply template 500 okkhor-er beshi hobe na.");
+        if (template.Length == 0) return SaveResult.Fail("The comment reply template can't be empty.");
+        if (template.Length > 500) return SaveResult.Fail("The comment reply template can't be longer than 500 characters.");
 
         await using var db = dbFactory.CreateDbContext();
         var entity = await db.ShopSettings.FirstOrDefaultAsync(ct);

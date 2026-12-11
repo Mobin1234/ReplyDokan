@@ -7,9 +7,9 @@
 
     private (string label, Color color) Info => Status switch
     {
-        StockStatus.InStock => ("Ache", Color.Success),
-        StockStatus.LowStock => ("Kom ache", Color.Warning),
-        _ => ("Stock nai", Color.Error),
+        StockStatus.InStock => ("In stock", Color.Success),
+        StockStatus.LowStock => ("Low stock", Color.Warning),
+        _ => ("Out of stock", Color.Error),
     };
 
     private string label => Info.label;

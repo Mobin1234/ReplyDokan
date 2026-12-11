@@ -29,13 +29,13 @@ public static class ProductText
             var pieces = part.Split(':', 2, StringSplitOptions.TrimEntries);
             var name = pieces[0];
             if (name.Length == 0) continue;
-            if (name.Length > 50) { errors.Add($"Size '{name[..20]}...' onek lomba (max 50)"); continue; }
+            if (name.Length > 50) { errors.Add($"Size '{name[..20]}...' is too long (max 50 characters)"); continue; }
 
             decimal? price = null;
             if (pieces.Length == 2 && pieces[1].Length > 0)
             {
                 if (TryParsePrice(pieces[1], out var p)) price = p;
-                else { errors.Add($"Size '{name}'-er dam '{pieces[1]}' bujha jayni"); continue; }
+                else { errors.Add($"Price '{pieces[1]}' for size '{name}' is not a valid number"); continue; }
             }
 
             if (result.Any(v => string.Equals(v.Name, name, StringComparison.OrdinalIgnoreCase))) continue;

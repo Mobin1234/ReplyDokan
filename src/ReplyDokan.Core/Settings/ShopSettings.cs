@@ -5,7 +5,7 @@ namespace ReplyDokan.Core.Settings;
 /// <summary>Shop-er niyom: AI reply-er context (delivery, payment, FAQ) ar comment template. Tenant prothi ekta row.</summary>
 public class ShopSettings : ITenantOwned
 {
-    public const string DefaultCommentReplyTemplate = "{name}, apnake inbox-e details pathiyechi, check korun 😊";
+    public const string DefaultCommentReplyTemplate = "Hi {name}, we've sent the details to your inbox. Please check 😊";
 
     /// <summary>Primary key-o eta (1 tenant = 1 settings row).</summary>
     public Guid TenantId { get; set; }
@@ -27,6 +27,6 @@ public class ShopSettings : ITenantOwned
     public DateTimeOffset UpdatedAt { get; set; }
 
     public string RenderCommentReply(string? commenterName) =>
-        CommentReplyTemplate.Replace("{name}", string.IsNullOrWhiteSpace(commenterName) ? "Apu/Bhaiya" : commenterName.Trim(),
+        CommentReplyTemplate.Replace("{name}", string.IsNullOrWhiteSpace(commenterName) ? "there" : commenterName.Trim(),
             StringComparison.OrdinalIgnoreCase);
 }

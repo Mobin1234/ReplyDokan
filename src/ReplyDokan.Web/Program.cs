@@ -62,8 +62,8 @@ var smtp = builder.Configuration.GetSection(SmtpOptions.Section).Get<SmtpOptions
 if (!smtp.IsConfigured)
 {
     if (!app.Environment.IsDevelopment())
-        throw new InvalidOperationException("Production-e Email:Smtp:Host config lagbe.");
-    app.Logger.LogWarning("SMTP config nai: email pathano hobe na, log-e (Seq/console) link dekhaben.");
+        throw new InvalidOperationException("Email:Smtp:Host must be configured outside Development.");
+    app.Logger.LogWarning("SMTP is not configured: emails will not be sent; links are written to the log (console/Seq) instead.");
 }
 
 if (!app.Environment.IsDevelopment())

@@ -40,15 +40,15 @@ public sealed class ProductService(IAppDbContextFactory dbFactory, TimeProvider 
     public async Task<SaveResult> SaveAsync(Product input, CancellationToken ct = default)
     {
         var name = input.Name.Trim();
-        if (name.Length == 0) return SaveResult.Fail("Product-er naam din.");
-        if (name.Length > 200) return SaveResult.Fail("Naam 200 okkhor-er beshi hobe na.");
-        if (input.Price < 0) return SaveResult.Fail("Dam negative hote pare na.");
-        if (input.Variants.Any(v => v.Price < 0)) return SaveResult.Fail("Size-er dam negative hote pare na.");
+        if (name.Length == 0) return SaveResult.Fail("Product name is required.");
+        if (name.Length > 200) return SaveResult.Fail("Product name can't be longer than 200 characters.");
+        if (input.Price < 0) return SaveResult.Fail("Price can't be negative.");
+        if (input.Variants.Any(v => v.Price < 0)) return SaveResult.Fail("Size prices can't be negative.");
 
         await using var db = dbFactory.CreateDbContext();
 
         var nameTaken = await db.Products.AnyAsync(p => p.Name == name && p.Id != input.Id, ct);
-        if (nameTaken) return SaveResult.Fail($"'{name}' naame already ekta product ache.");
+        if (nameTaken) return SaveResult.Fail($"A product named '{name}' already exists.");
 
         Product entity;
         var now = clock.GetUtcNow();
@@ -60,7 +60,7 @@ public sealed class ProductService(IAppDbContextFactory dbFactory, TimeProvider 
         else
         {
             entity = await db.Products.FirstOrDefaultAsync(p => p.Id == input.Id, ct)
-                ?? throw new InvalidOperationException("Product pawa jayni.");
+                ?? throw new InvalidOperationException("Product not found.");
         }
 
         entity.Name = name;

@@ -11,11 +11,11 @@
 <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-4" Wrap="Wrap.Wrap">
     <div>
         <MudText Typo="Typo.h4">Products</MudText>
-        <MudText Typo="Typo.body2" Class="mud-text-secondary">AI shudhu ei list-er dam, size o stock bolbe.</MudText>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">The AI only quotes prices, sizes and stock from this list.</MudText>
     </div>
     <MudStack Row="true" Spacing="2">
         <MudButton Href="products/import" Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.UploadFile">CSV import</MudButton>
-        <MudButton Href="products/new" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">Notun product</MudButton>
+        <MudButton Href="products/new" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">New product</MudButton>
     </MudStack>
 </MudStack>
 
@@ -27,10 +27,10 @@ else if (items.Count == 0 && string.IsNullOrEmpty(search))
 {
     <MudPaper Outlined="true" Class="pa-8 rd-empty">
         <MudIcon Icon="@Icons.Material.Outlined.Inventory2" Size="Size.Large" Color="Color.Primary" />
-        <MudText Typo="Typo.h6" Class="mt-2">Ekhono kono product nai</MudText>
-        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">Ekta ekta kore jog korun, ba Excel/CSV theke ekbare import korun.</MudText>
+        <MudText Typo="Typo.h6" Class="mt-2">No products yet</MudText>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">Add them one by one, or import them all at once from Excel/CSV.</MudText>
         <MudStack Row="true" Justify="Justify.Center" Spacing="2">
-            <MudButton Href="products/new" Variant="Variant.Filled" Color="Color.Primary">Prothom product jog korun</MudButton>
+            <MudButton Href="products/new" Variant="Variant.Filled" Color="Color.Primary">Add your first product</MudButton>
             <MudButton Href="products/import" Variant="Variant.Outlined" Color="Color.Primary">CSV import</MudButton>
         </MudStack>
     </MudPaper>
@@ -40,28 +40,28 @@ else
     <MudTable T="Product" Items="items" Hover="true" Dense="true" Outlined="true" Elevation="0" Breakpoint="Breakpoint.Sm">
         <ToolBarContent>
             <MudTextField T="string" Value="search" ValueChanged="OnSearch" Immediate="true" DebounceInterval="250"
-                          Placeholder="Naam ba alias diye khujun (kurti, কুর্তি...)" Adornment="Adornment.Start"
+                          Placeholder="Search by name or alias (e.g. kurti, কুর্তি)" Adornment="Adornment.Start"
                           AdornmentIcon="@Icons.Material.Filled.Search" Clearable="true" Class="mt-0" />
             <MudSpacer />
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">@items.Count ta product</MudText>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">@items.Count @(items.Count == 1 ? "product" : "products")</MudText>
         </ToolBarContent>
         <HeaderContent>
-            <MudTh>Naam</MudTh>
-            <MudTh>Dam</MudTh>
+            <MudTh>Name</MudTh>
+            <MudTh>Price</MudTh>
             <MudTh>Size</MudTh>
             <MudTh>Stock</MudTh>
             <MudTh>Active</MudTh>
             <MudTh Style="text-align:right"></MudTh>
         </HeaderContent>
         <RowTemplate>
-            <MudTd DataLabel="Naam">
+            <MudTd DataLabel="Name">
                 <MudLink Href="@($"products/{context.Id}")" Typo="Typo.body1" Color="Color.Default"><b>@context.Name</b></MudLink>
                 @if (context.Aliases.Count > 0)
                 {
                     <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">@string.Join(", ", context.Aliases)</MudText>
                 }
             </MudTd>
-            <MudTd DataLabel="Dam">৳@context.Price.ToString("#,0.##")</MudTd>
+            <MudTd DataLabel="Price">৳@context.Price.ToString("#,0.##")</MudTd>
             <MudTd DataLabel="Size">
                 @if (context.Variants.Count == 0)
                 {
@@ -87,8 +87,8 @@ else
                 <MudIconButton Href="@($"products/{context.Id}")" Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" aria-label="Edit" />
                 @if (confirmDeleteId == context.Id)
                 {
-                    <MudButton Size="Size.Small" Color="Color.Error" Variant="Variant.Filled" OnClick="() => Delete(context)">Delete nishchit?</MudButton>
-                    <MudButton Size="Size.Small" OnClick="() => confirmDeleteId = null">Na</MudButton>
+                    <MudButton Size="Size.Small" Color="Color.Error" Variant="Variant.Filled" OnClick="() => Delete(context)">Confirm delete</MudButton>
+                    <MudButton Size="Size.Small" OnClick="() => confirmDeleteId = null">Cancel</MudButton>
                 }
                 else
                 {
@@ -98,7 +98,7 @@ else
             </MudTd>
         </RowTemplate>
         <NoRecordsContent>
-            <MudText Class="pa-4">"@search" diye kono product pawa jayni.</MudText>
+            <MudText Class="pa-4">No products match "@search".</MudText>
         </NoRecordsContent>
     </MudTable>
 }
@@ -122,7 +122,7 @@ else
     {
         await ProductSvc.SetActiveAsync(p.Id, value);
         p.IsActive = value;
-        Snackbar.Add(value ? $"{p.Name} active — AI eta bolbe" : $"{p.Name} bondho — AI eta bolbe na", Severity.Info);
+        Snackbar.Add(value ? $"{p.Name} is active — the AI will offer it" : $"{p.Name} is inactive — the AI won't offer it", Severity.Info);
     }
 
     private async Task Delete(Product p)
@@ -130,7 +130,7 @@ else
         confirmDeleteId = null;
         if (await ProductSvc.DeleteAsync(p.Id))
         {
-            Snackbar.Add($"{p.Name} delete hoyeche", Severity.Success);
+            Snackbar.Add($"{p.Name} deleted", Severity.Success);
             await LoadAsync();
         }
     }

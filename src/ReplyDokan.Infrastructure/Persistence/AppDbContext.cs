@@ -83,13 +83,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
                 case EntityState.Added when entry.Entity.TenantId == Guid.Empty:
                     entry.Entity.TenantId = current
                         ?? throw new InvalidOperationException(
-                            $"{entry.Entity.GetType().Name} save korte tenant lagbe, kintu ITenantContext-e tenant nai.");
+                            $"Saving {entry.Entity.GetType().Name} requires a tenant, but ITenantContext has none.");
                     break;
 
                 case EntityState.Added or EntityState.Modified or EntityState.Deleted
                     when current is not null && entry.Entity.TenantId != current:
                     throw new InvalidOperationException(
-                        $"Tenant {current} onno tenant ({entry.Entity.TenantId})-er {entry.Entity.GetType().Name} bodlate parbe na.");
+                        $"Tenant {current} cannot modify {entry.Entity.GetType().Name} belonging to tenant {entry.Entity.TenantId}.");
             }
         }
     }

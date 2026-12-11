@@ -112,13 +112,13 @@ public class ShopSettingsServiceTests
 
         s.DeliveryChargeInsideDhaka = 60;
         s.PaymentInfo = "bKash 01700000000";
-        s.CommentReplyTemplate = "{name} apu, inbox dekhun";
+        s.CommentReplyTemplate = "Hi {name}, check your inbox";
         Assert.True((await svc.SaveAsync(s)).Succeeded);
 
         var reloaded = await svc.GetAsync();
         Assert.Equal(60, reloaded.DeliveryChargeInsideDhaka);
         Assert.Equal("bKash 01700000000", reloaded.PaymentInfo);
-        Assert.Equal("Rupa apu, inbox dekhun", reloaded.RenderCommentReply("Rupa"));
+        Assert.Equal("Hi Rupa, check your inbox", reloaded.RenderCommentReply("Rupa"));
     }
 
     [Fact]

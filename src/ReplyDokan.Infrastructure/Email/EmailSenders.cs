@@ -41,7 +41,7 @@ public sealed class SmtpAppEmailSender(IOptions<SmtpOptions> options, ILogger<Sm
         message.Body = new TextPart("html") { Text = htmlBody };
 
         using var client = new SmtpClient();
-        var host = o.Host ?? throw new InvalidOperationException("Email:Smtp:Host config-e nai.");
+        var host = o.Host ?? throw new InvalidOperationException("Email:Smtp:Host is not configured.");
         await client.ConnectAsync(host, o.Port, SecureSocketOptions.StartTlsWhenAvailable, ct);
         if (!string.IsNullOrEmpty(o.UserName))
         {
@@ -71,14 +71,14 @@ public sealed class LogOnlyAppEmailSender(ILogger<LogOnlyAppEmailSender> logger)
 public sealed class IdentityEmailSender(IAppEmailSender sender) : IEmailSender<ApplicationUser>
 {
     public Task SendConfirmationLinkAsync(ApplicationUser user, string email, string confirmationLink) =>
-        sender.SendAsync(email, "ReplyDokan: email confirm korun",
-            $"""<p>Assalamu alaikum,</p><p>Apnar email confirm korte <a href="{confirmationLink}">ekhane click korun</a>.</p>""");
+        sender.SendAsync(email, "ReplyDokan: confirm your email",
+            $"""<p>Hello,</p><p>Please <a href="{confirmationLink}">click here</a> to confirm your email address.</p>""");
 
     public Task SendPasswordResetLinkAsync(ApplicationUser user, string email, string resetLink) =>
-        sender.SendAsync(email, "ReplyDokan: password reset",
-            $"""<p>Assalamu alaikum,</p><p>Notun password dite <a href="{resetLink}">ekhane click korun</a>.</p><p>Apni request na kore thakle ei email ignore korun.</p>""");
+        sender.SendAsync(email, "ReplyDokan: reset your password",
+            $"""<p>Hello,</p><p><a href="{resetLink}">Click here</a> to set a new password.</p><p>If you didn't request this, you can safely ignore this email.</p>""");
 
     public Task SendPasswordResetCodeAsync(ApplicationUser user, string email, string resetCode) =>
         sender.SendAsync(email, "ReplyDokan: password reset code",
-            $"<p>Apnar password reset code: <b>{resetCode}</b></p>");
+            $"<p>Your password reset code is: <b>{resetCode}</b></p>");
 }
