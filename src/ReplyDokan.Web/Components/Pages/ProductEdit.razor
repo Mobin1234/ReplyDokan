@@ -24,14 +24,14 @@
 <div class="rd-page-head">
     <div>
         <MudBreadcrumbs Items="breadcrumbs" Class="px-0 pt-0 pb-1" />
-        <MudText Typo="Typo.h4">@(string.IsNullOrWhiteSpace(root.Name) ? (IsNew ? "New product" : "Edit product") : root.Name)</MudText>
+        <h1 class="rd-title">@(string.IsNullOrWhiteSpace(root.Name) ? (IsNew ? "New product" : "Edit product") : root.Name)</h1>
     </div>
-    <MudStack Row="true" Spacing="2">
-        <MudButton Href="products" Variant="Variant.Text">Cancel</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="saving" StartIcon="@Icons.Material.Filled.Check">
+    <div class="rd-actions">
+        <MudButton Href="@(IsNew ? "products" : $"products/{Id}/details")" Variant="Variant.Outlined" Color="Color.Default" Class="rd-btn">Cancel</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="saving" DropShadow="false" Class="rd-btn" StartIcon="@Icons.Material.Filled.Check">
             @(saving ? "Saving..." : "Save product")
         </MudButton>
-    </MudStack>
+    </div>
 </div>
 
 @if (error is not null)
@@ -50,11 +50,11 @@
     </div>
     <MudGrid Spacing="3">
         <MudItem xs="12" sm="7">
-            <MudTextField T="string" Value="root.Name" ValueChanged="v => { root.Name = v ?? string.Empty; }" Label="Product name" Variant="Variant.Outlined"
+            <MudTextField T="string" Value="root.Name" ValueChanged="v => { root.Name = v ?? string.Empty; }" Label="Product name" Variant="Variant.Outlined" Margin="Margin.Dense"
                           Placeholder="e.g. Saree" Immediate="true" MaxLength="200" />
         </MudItem>
         <MudItem xs="12" sm="5">
-            <MudSelect T="StockStatus" @bind-Value="stockStatus" Label="Overall stock" Variant="Variant.Outlined">
+            <MudSelect T="StockStatus" @bind-Value="stockStatus" Label="Overall stock" Variant="Variant.Outlined" Margin="Margin.Dense">
                 <MudSelectItem Value="StockStatus.InStock">In stock</MudSelectItem>
                 <MudSelectItem Value="StockStatus.LowStock">Low stock</MudSelectItem>
                 <MudSelectItem Value="StockStatus.OutOfStock">Out of stock</MudSelectItem>
@@ -66,11 +66,11 @@
                        HelperText="The AI recognises the product by any of these names, in Bangla, Banglish or English." />
         </MudItem>
         <MudItem xs="12" md="8">
-            <MudTextField @bind-Value="description" Label="Description (optional)" Lines="2" Variant="Variant.Outlined"
+            <MudTextField @bind-Value="description" Label="Description (optional)" Lines="2" Variant="Variant.Outlined" Margin="Margin.Dense"
                           Placeholder="Anything else a customer might ask about" MaxLength="2000" />
         </MudItem>
         <MudItem xs="12" md="4" Class="d-flex align-center">
-            <MudSwitch T="bool" @bind-Value="isActive" Color="Color.Primary">Active — the AI offers it</MudSwitch>
+            <MudSwitch T="bool" @bind-Value="isActive" Color="Color.Primary" Size="Size.Small">Active — the AI offers it</MudSwitch>
         </MudItem>
     </MudGrid>
 </MudPaper>
@@ -82,8 +82,8 @@
         <div style="flex:1">
             <MudText Typo="Typo.h6">Types, prices &amp; details</MudText>
             <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                Go as deep as you need, step by step — e.g. <b>Saree → Fabric → Style → Color</b> — or stop at the product and just set its price.
-                Prices and attributes flow down to the levels below unless you change them.
+                Go as deep as you need, step by step — e.g. <b>Saree → Fabric → Style → Color</b> — or stop at the product.
+                Price, stock and attributes are optional at every level and flow down to the levels below unless you change them.
             </MudText>
         </div>
     </div>
@@ -107,8 +107,8 @@
 </MudPaper>
 
 <div class="rd-page-foot">
-    <MudButton Href="products" Variant="Variant.Text">Cancel</MudButton>
-    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="saving" StartIcon="@Icons.Material.Filled.Check">
+    <MudButton Href="@(IsNew ? "products" : $"products/{Id}/details")" Variant="Variant.Outlined" Color="Color.Default" Class="rd-btn">Cancel</MudButton>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="saving" DropShadow="false" Class="rd-btn" StartIcon="@Icons.Material.Filled.Check">
         @(saving ? "Saving..." : "Save product")
     </MudButton>
 </div>

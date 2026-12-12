@@ -13,12 +13,12 @@
         <MudSpacer />
         <AuthorizeView>
             <Authorized>
-                <MudText Typo="Typo.body2" Class="mr-2 d-none d-sm-flex">@context.User.Identity?.Name</MudText>
+                <span class="rd-user mr-2 d-none d-sm-flex">@context.User.Identity?.Name</span>
                 <form action="Account/Logout" method="post">
                     <AntiforgeryToken />
                     <input type="hidden" name="returnUrl" value="Account/Login" />
-                    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Text" Color="Color.Inherit"
-                               StartIcon="@Icons.Material.Filled.Logout">Logout</MudButton>
+                    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Text" Color="Color.Default" Size="Size.Small"
+                               StartIcon="@Icons.Material.Outlined.Logout">Log out</MudButton>
                 </form>
             </Authorized>
         </AuthorizeView>

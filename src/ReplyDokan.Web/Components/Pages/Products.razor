@@ -11,43 +11,56 @@
 
 <div class="rd-page-head">
     <div>
-        <MudText Typo="Typo.h4">Products</MudText>
-        <MudText Typo="Typo.body2" Class="mud-text-secondary">Everything you sell. The AI only quotes prices and stock from here.</MudText>
+        <h1 class="rd-title">Products</h1>
+        <p class="rd-subtitle">Everything you sell. The AI only quotes prices and stock from here.</p>
     </div>
-    <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap">
-        <MudButton Href="products/import" Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.UploadFile">Import CSV</MudButton>
-        <MudButton Href="products/new" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">Add product</MudButton>
-    </MudStack>
+    <div class="rd-actions">
+        <MudButton Href="products/import" Variant="Variant.Outlined" Color="Color.Default" StartIcon="@Icons.Material.Outlined.FileUpload" Class="rd-btn">Import CSV</MudButton>
+        <MudButton Href="products/new" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" DropShadow="false" Class="rd-btn">Add product</MudButton>
+    </div>
 </div>
 
-@if (items is null)
+@if (all is null)
 {
     <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
 }
-else if (items.Count == 0 && string.IsNullOrEmpty(search))
+else if (all.Count == 0)
 {
-    <MudPaper Outlined="true" Class="pa-8 rd-empty">
-        <MudIcon Icon="@Icons.Material.Outlined.Inventory2" Size="Size.Large" Color="Color.Primary" />
-        <MudText Typo="Typo.h6" Class="mt-2">No products yet</MudText>
-        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">Add your first product — as simple as "Saree ৳500" or as detailed as you like.</MudText>
-        <MudStack Row="true" Justify="Justify.Center" Spacing="2">
-            <MudButton Href="products/new" Variant="Variant.Filled" Color="Color.Primary">Add your first product</MudButton>
-            <MudButton Href="products/import" Variant="Variant.Outlined" Color="Color.Primary">Import CSV</MudButton>
-        </MudStack>
-    </MudPaper>
+    <div class="rd-panel rd-emptystate">
+        <div class="rd-emptystate__icon"><MudIcon Icon="@Icons.Material.Outlined.Inventory2" /></div>
+        <h2>No products yet</h2>
+        <p>Add your first product — as simple as “Saree ৳500” or as detailed as you like.</p>
+        <div class="rd-actions">
+            <MudButton Href="products/new" Variant="Variant.Filled" Color="Color.Primary" DropShadow="false" Class="rd-btn">Add your first product</MudButton>
+            <MudButton Href="products/import" Variant="Variant.Outlined" Color="Color.Default" Class="rd-btn">Import CSV</MudButton>
+        </div>
+    </div>
 }
 else
 {
-    <div class="pl">
+    <div class="rd-kpis">
+        <div class="rd-kpi"><span class="rd-kpi__label">Products</span><span class="rd-kpi__value">@all.Count</span></div>
+        <div class="rd-kpi"><span class="rd-kpi__label">Active</span><span class="rd-kpi__value">@all.Count(p => p.IsActive)</span></div>
+        <div class="rd-kpi"><span class="rd-kpi__label">Sellable items</span><span class="rd-kpi__value">@all.Sum(p => ProductTree.Sellable(p).Count)</span></div>
+        <div class="rd-kpi"><span class="rd-kpi__label">Items out of stock</span><span class="rd-kpi__value @(outOfStock > 0 ? "rd-kpi__value--bad" : "")">@outOfStock</span></div>
+    </div>
+
+    <div class="rd-panel pl">
         <div class="pl__toolbar">
-            <div class="cat__search">
+            <div class="rd-search">
                 <MudIcon Icon="@Icons.Material.Filled.Search" Size="Size.Small" />
-                <input placeholder="Search products, colors, fabrics…" @bind="search" @bind:event="oninput" @bind:after="LoadAsync" aria-label="Search products" />
+                <input placeholder="Search by name, color, fabric, SKU…" @bind="search" @bind:event="oninput" aria-label="Search products" />
             </div>
-            <MudSpacer />
-            <span class="pr__muted">@items.Count @(items.Count == 1 ? "product" : "products")</span>
+            <div class="rd-seg" role="tablist" aria-label="Filter">
+                @foreach (var f in new[] { "All", "Active", "Inactive" })
+                {
+                    <button type="button" role="tab" aria-selected="@(filter == f)" class="@(filter == f ? "on" : "")" @onclick="() => filter = f">@f</button>
+                }
+            </div>
+            <span class="pl__count">@shown.Count of @all.Count</span>
         </div>
-        <div class="pl__head pl__head--products">
+
+        <div class="pl__head">
             <span>Product</span>
             <span>Structure</span>
             <span>Price</span>
@@ -55,69 +68,71 @@ else
             <span>Active</span>
             <span></span>
         </div>
-        @if (items.Count == 0)
+        @if (shown.Count == 0)
         {
-            <div class="pa-6 pr__muted">No products match “@search”.</div>
+            <div class="pl__none">No products match your search.</div>
         }
-        @foreach (var p in items)
+        @foreach (var p in shown)
         {
             var levels = ProductTree.LevelNames(p);
-            var count = ProductTree.Sellable(p).Count;
-            <div class="pl__row pl__row--products @(p.IsActive ? "" : "pr--inactive")" @onclick="@(() => Nav.NavigateTo($"products/{p.Id}/details"))">
-                <div class="pr__title">
-                    <a href="@($"products/{p.Id}/details")" class="pr__name" @onclick:stopPropagation="true">@p.Name</a>
-                    @if (p.Aliases.Count > 0)
-                    {
-                        <div class="pr__meta"><span class="pr__alias">@string.Join(", ", p.Aliases.Take(4))</span></div>
-                    }
+            var items = ProductTree.Sellable(p);
+            var unpriced = items.Count(s => s.Price is null);
+            <div class="pl__row @(p.IsActive ? "" : "pl__row--off")" @onclick="@(() => Nav.NavigateTo($"products/{p.Id}/details"))">
+                <div class="pl__product">
+                    <span class="pl__avatar" aria-hidden="true">@Initial(p.Name)</span>
+                    <div class="pl__title">
+                        <a href="@($"products/{p.Id}/details")" class="pl__name" @onclick:stopPropagation="true">@p.Name</a>
+                        <span class="pl__sub">@(p.Aliases.Count > 0 ? string.Join(", ", p.Aliases.Take(4)) : p.IsActive ? "" : "Inactive")</span>
+                    </div>
                 </div>
                 <div class="pl__structure">
                     @if (levels.Count == 0)
                     {
-                        <span class="pr__muted">Single item</span>
+                        <span class="pl__muted">Single item</span>
                     }
                     else
                     {
-                        <div class="pl__levels">
+                        <span class="pl__levels">
                             @for (var k = 0; k < levels.Count; k++)
                             {
                                 @if (k > 0)
                                 {
-                                    <span class="pl__arrow">›</span>
+                                    <span class="pl__sep">›</span>
                                 }
-                                <span class="pr__val">@string.Join(" / ", levels[k])</span>
+                                <span class="rd-tag">@string.Join(" / ", levels[k])</span>
                             }
-                        </div>
-                        <span class="pr__muted">@count @(count == 1 ? "item" : "items")</span>
+                        </span>
+                        <span class="pl__muted">@items.Count @(items.Count == 1 ? "item" : "items")</span>
                     }
                 </div>
-                <div class="pr__price">
-                    @ProductTree.FormatPriceRange(p)
-                    @{ var unpriced = ProductTree.Sellable(p).Count(s => s.Price is null); }
-                    @if (unpriced > 0 && unpriced < count)
+                <div class="pl__price">
+                    <span>@ProductTree.FormatPriceRange(p)</span>
+                    @if (unpriced > 0 && unpriced < items.Count)
                     {
-                        <div class="pr__muted pr__small">@unpriced of @count not priced</div>
+                        <span class="pl__muted">@unpriced not priced</span>
                     }
                 </div>
                 <div><StockChip Status="p.StockStatus" /></div>
                 <div @onclick:stopPropagation="true">
-                    <MudSwitch T="bool" Value="p.IsActive" ValueChanged="v => ToggleActive(p, v)" Color="Color.Primary" Size="Size.Small" />
+                    <MudSwitch T="bool" Value="p.IsActive" ValueChanged="v => ToggleActive(p, v)" Color="Color.Primary" Size="Size.Small" aria-label="Active" />
                 </div>
-                <div class="pr__actions" @onclick:stopPropagation="true">
-                    <MudTooltip Text="Details">
-                        <MudIconButton Href="@($"products/{p.Id}/details")" Icon="@Icons.Material.Outlined.AccountTree" Size="Size.Small" aria-label="View details" />
-                    </MudTooltip>
-                    <MudTooltip Text="Edit">
-                        <MudIconButton Href="@($"products/{p.Id}")" Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" aria-label="Edit product" />
-                    </MudTooltip>
+                <div class="pl__actions" @onclick:stopPropagation="true">
                     @if (confirmDeleteId == p.Id)
                     {
-                        <MudButton Size="Size.Small" Color="Color.Error" Variant="Variant.Filled" OnClick="() => Delete(p)">Delete</MudButton>
+                        <MudButton Size="Size.Small" Color="Color.Error" Variant="Variant.Filled" DropShadow="false" OnClick="() => Delete(p)">Delete</MudButton>
                         <MudButton Size="Size.Small" OnClick="() => confirmDeleteId = null">Cancel</MudButton>
                     }
                     else
                     {
-                        <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" Color="Color.Error" OnClick="() => confirmDeleteId = p.Id" aria-label="Delete product" />
+                        <MudTooltip Text="Details">
+                            <MudIconButton Href="@($"products/{p.Id}/details")" Icon="@Icons.Material.Outlined.AccountTree" Size="Size.Small" aria-label="View details" />
+                        </MudTooltip>
+                        <MudTooltip Text="Edit">
+                            <MudIconButton Href="@($"products/{p.Id}")" Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" aria-label="Edit product" />
+                        </MudTooltip>
+                        <MudTooltip Text="Delete">
+                            <MudIconButton Icon="@Icons.Material.Outlined.DeleteOutline" Size="Size.Small" Class="pl__del" OnClick="() => confirmDeleteId = p.Id" aria-label="Delete product" />
+                        </MudTooltip>
                     }
                 </div>
             </div>
@@ -126,13 +141,27 @@ else
 }
 
 @code {
-    private List<Product>? items;
+    private List<Product>? all;
     private string? search;
+    private string filter = "All";
     private int? confirmDeleteId;
+
+    private List<Product> shown => (all ?? []).Where(p => filter switch
+    {
+        "Active" => p.IsActive,
+        "Inactive" => !p.IsActive,
+        _ => true,
+    } && (string.IsNullOrWhiteSpace(search) || ProductService.Matches(p, search.Trim()))).ToList();
+
+    private int outOfStock => (all ?? []).Sum(p => ProductTree.Sellable(p).Count(s => !s.InStock));
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
-    private async Task LoadAsync() => items = await ProductSvc.ListAsync(search);
+    // Shob ekbar load; search/filter memory-te (KPI shob product-er upor thake)
+    private async Task LoadAsync() => all = await ProductSvc.ListAsync();
+
+    private static string Initial(string name) =>
+        string.IsNullOrWhiteSpace(name) ? "?" : char.ToUpperInvariant(name.Trim()[0]).ToString();
 
     private async Task ToggleActive(Product p, bool value)
     {

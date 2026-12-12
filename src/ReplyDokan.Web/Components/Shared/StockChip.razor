@@ -1,17 +1,17 @@
 @using ReplyDokan.Core.Catalog
 
-<MudChip T="string" Size="Size.Small" Color="@color" Variant="Variant.Text">@label</MudChip>
+<span class="rd-badge rd-badge--@cls"><i></i>@label</span>
 
 @code {
     [Parameter, EditorRequired] public StockStatus Status { get; set; }
 
-    private (string label, Color color) Info => Status switch
+    private (string label, string cls) Info => Status switch
     {
-        StockStatus.InStock => ("In stock", Color.Success),
-        StockStatus.LowStock => ("Low stock", Color.Warning),
-        _ => ("Out of stock", Color.Error),
+        StockStatus.InStock => ("In stock", "ok"),
+        StockStatus.LowStock => ("Low stock", "warn"),
+        _ => ("Out of stock", "bad"),
     };
 
     private string label => Info.label;
-    private Color color => Info.color;
+    private string cls => Info.cls;
 }
