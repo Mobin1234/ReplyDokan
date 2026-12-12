@@ -214,6 +214,15 @@ namespace ReplyDokan.Infrastructure.Persistence.Migrations
                     b.Property<int?>("CategoryId")
                         .HasColumnType("int");
 
+                    b.Property<string>("ChildLevel")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Children")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("Children");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -229,7 +238,7 @@ namespace ReplyDokan.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
-                    b.Property<decimal>("Price")
+                    b.Property<decimal?>("Price")
                         .HasPrecision(12, 2)
                         .HasColumnType("decimal(12,2)");
 
@@ -256,6 +265,8 @@ namespace ReplyDokan.Infrastructure.Persistence.Migrations
                     b.ToTable("Products", null, t =>
                         {
                             t.HasCheckConstraint("CK_Products_Aliases_IsJson", "ISJSON([Aliases]) = 1");
+
+                            t.HasCheckConstraint("CK_Products_Children_IsJson", "[Children] IS NULL OR ISJSON([Children]) = 1");
 
                             t.HasCheckConstraint("CK_Products_Details_IsJson", "[Details] IS NULL OR ISJSON([Details]) = 1");
 

@@ -1,4 +1,7 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using ReplyDokan.Core.Catalog;
 using ReplyDokan.Core.Settings;
@@ -7,6 +10,12 @@ namespace ReplyDokan.Infrastructure.Persistence.Configurations;
 
 public class ProductConfiguration : IEntityTypeConfiguration<Product>
 {
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping, // Bangla readable thakuk
+    };
+
     public void Configure(EntityTypeBuilder<Product> b)
     {
         b.ToTable("Products", t =>
@@ -17,7 +26,22 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
             t.HasCheckConstraint("CK_Products_Variants_IsJson", "[Variants] IS NULL OR ISJSON([Variants]) = 1");
             t.HasCheckConstraint("CK_Products_Options_IsJson", "[Options] IS NULL OR ISJSON([Options]) = 1");
             t.HasCheckConstraint("CK_Products_Details_IsJson", "[Details] IS NULL OR ISJSON([Details]) = 1");
+            t.HasCheckConstraint("CK_Products_Children_IsJson", "[Children] IS NULL OR ISJSON([Children]) = 1");
         });
+
+        // Seller-er level tree (Silk › Party › Red...) — je kono gobhirota, tai ekta JSON column-e
+        // (EF owned type recursive hote pare na). Comparer JSON diye change dhore.
+        b.Property(x => x.Children)
+            .HasConversion(
+                v => JsonSerializer.Serialize(v, JsonOptions),
+                s => string.IsNullOrWhiteSpace(s) ? new List<ProductNode>() : JsonSerializer.Deserialize<List<ProductNode>>(s, JsonOptions) ?? new List<ProductNode>(),
+                new ValueComparer<List<ProductNode>>(
+                    (a, c) => JsonSerializer.Serialize(a, JsonOptions) == JsonSerializer.Serialize(c, JsonOptions),
+                    v => JsonSerializer.Serialize(v, JsonOptions).GetHashCode(),
+                    v => JsonSerializer.Deserialize<List<ProductNode>>(JsonSerializer.Serialize(v, JsonOptions), JsonOptions)!))
+            .HasColumnName("Children")
+            .HasColumnType("nvarchar(max)");
+        b.Property(x => x.ChildLevel).HasMaxLength(50);
 
         b.HasKey(x => x.Id);
         b.Property(x => x.Name).HasMaxLength(200).IsRequired();

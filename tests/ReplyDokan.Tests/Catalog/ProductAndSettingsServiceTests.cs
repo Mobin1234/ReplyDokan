@@ -17,11 +17,12 @@ public class ProductServiceTests
         Name = "  Cotton Kurti ",
         Price = 850,
         Aliases = ["kurti", " কুর্তি ", "KURTI", ""],
-        Variants = [new() { Name = "M" }, new() { Name = "XL", Price = 950 }, new() { Name = "m" }],
+        ChildLevel = " Size ",
+        Children = [new() { Name = " M " }, new() { Name = "XL", Price = 950 }],
     };
 
     [Fact]
-    public async Task Create_normalizes_name_aliases_and_sizes()
+    public async Task Create_normalizes_name_aliases_and_levels()
     {
         await using var sp = TestHost.Create(Guid.NewGuid().ToString(), TenantA);
         var svc = sp.GetRequiredService<ProductService>();
@@ -33,7 +34,9 @@ public class ProductServiceTests
         Assert.NotNull(saved);
         Assert.Equal("Cotton Kurti", saved.Name);
         Assert.Equal(["kurti", "কুর্তি"], saved.Aliases);
-        Assert.Equal(["M", "XL"], saved.Variants.Select(v => v.Name));
+        Assert.Equal("Size", saved.ChildLevel);
+        Assert.Equal(["M", "XL"], saved.Children.Select(c => c.Name));
+        Assert.Equal(950, saved.PriceFor("XL"));
         Assert.Equal(TenantA, saved.TenantId);
     }
 
@@ -59,80 +62,69 @@ public class ProductServiceTests
 
         var edit = (await svc.GetAsync(id))!;
         edit.Price = 900;
-        edit.Options = [new() { Name = "Size", Values = ["L"] }];
-        edit.Variants = [new() { Selections = [new() { Option = "Size", Value = "L" }], InStock = false }];
+        edit.Children = [new() { Name = "L", InStock = false }];
         Assert.True((await svc.SaveAsync(edit)).Succeeded);
 
         var reloaded = (await svc.GetAsync(id))!;
         Assert.Equal(900, reloaded.Price);
-        Assert.Equal("L", Assert.Single(reloaded.Variants).Name);
-        Assert.False(reloaded.Variants[0].InStock);
+        Assert.Equal("L", Assert.Single(reloaded.Children).Name);
+        Assert.False(reloaded.Children[0].InStock);
 
         Assert.True(await svc.DeleteAsync(id));
         Assert.Null(await svc.GetAsync(id));
     }
 
     [Fact]
-    public async Task Saves_custom_options_details_and_category()
+    public async Task Saves_a_deep_custom_structure()
     {
         await using var sp = TestHost.Create(Guid.NewGuid().ToString(), TenantA);
-        var categories = sp.GetRequiredService<CategoryService>();
         var svc = sp.GetRequiredService<ProductService>();
-        var saree = (await categories.SaveAsync(new Category { Name = "Saree" })).Id!.Value;
 
         var input = new Product
         {
-            Name = "Silk Saree", Price = 3200, CategoryId = saree,
-            Options = [new() { Name = "Color", Values = ["Red", "Blue"] }, new() { Name = "Length", Values = ["5.5 yd", "6 yd"] }],
-            Details = [new() { Name = "Fabric", Value = "Half silk" }, new() { Name = "", Value = "ignored" }],
+            Name = "Saree", Price = 500,
+            Details = [new() { Name = "Type", Value = "Saree" }, new() { Name = "", Value = "ignored" }],
+            ChildLevel = "Fabric",
+            Children =
+            [
+                new()
+                {
+                    Name = "Silk", ChildLevel = "Style",
+                    Children = [new() { Name = "Party", ChildLevel = "Color", Children = [new() { Name = "Red", Price = 5000 }, new() { Name = "Blue", Price = 5200 }] }],
+                },
+                new() { Name = "Katan", Price = 800, Attributes = [new() { Name = "Weave", Value = "Benarasi" }] },
+            ],
         };
-        input.Variants = VariantMatrix.Build(input.Options, []);
-        input.Variants.Single(v => v.Name == "Blue / 6 yd").Price = 3500;
 
         var result = await svc.SaveAsync(input);
         Assert.True(result.Succeeded, result.Error);
 
         var saved = (await svc.GetAsync(result.Id!.Value))!;
-        Assert.Equal(saree, saved.CategoryId);
-        Assert.Equal(4, saved.Variants.Count);
-        Assert.Equal(3500, saved.PriceFor("Blue / 6 yd"));
-        Assert.Equal("Fabric", Assert.Single(saved.Details).Name);
+        Assert.Equal(5200, saved.PriceFor("Silk / Party / Blue"));
+        Assert.Equal(800, saved.PriceFor("Katan"));
+        Assert.Equal("Type", Assert.Single(saved.Details).Name);
+        Assert.Equal(3, ProductTree.Sellable(saved).Count);
 
-        // Search option value diye-o pay
-        Assert.Single(await svc.ListAsync("6 yd"));
-        Assert.Single(await svc.ListAsync(categoryIds: new HashSet<int> { saree }));
+        // Je kono level-er naam ba attribute diye search
+        Assert.Single(await svc.ListAsync("party"));
+        Assert.Single(await svc.ListAsync("benarasi"));
     }
 
     [Fact]
-    public async Task Rejects_too_many_combinations_and_option_detail_clash()
+    public async Task Rejects_items_without_any_price()
     {
         await using var sp = TestHost.Create(Guid.NewGuid().ToString(), TenantA);
         var svc = sp.GetRequiredService<ProductService>();
-        var many = Enumerable.Range(1, 11).Select(i => i.ToString()).ToList();
 
-        var tooMany = await svc.SaveAsync(new Product
-        {
-            Name = "X", Price = 1,
-            Options = [new() { Name = "A", Values = many }, new() { Name = "B", Values = many }],
-        });
-        Assert.Contains("121 combinations", tooMany.Error);
+        var noPrice = await svc.SaveAsync(new Product { Name = "Saree" });
+        Assert.Contains("Set a price for the product", noPrice.Error);
 
-        var clash = await svc.SaveAsync(new Product
+        var leafWithout = await svc.SaveAsync(new Product
         {
-            Name = "Y", Price = 1,
-            Options = [new() { Name = "Color", Values = ["Red"] }],
-            Details = [new() { Name = "color", Value = "Red" }],
+            Name = "Panjabi", ChildLevel = "Size", Children = [new() { Name = "M", Price = 1350 }, new() { Name = "XL" }],
         });
-        Assert.Contains("both as an option and as a detail", clash.Error);
-
-        var fourOptions = await svc.SaveAsync(new Product
-        {
-            Name = "Z", Price = 1,
-            Options = [new() { Name = "A", Values = ["1"] }, new() { Name = "B", Values = ["1"] }, new() { Name = "C", Values = ["1"] }, new() { Name = "D", Values = ["1"] }],
-        });
-        Assert.Contains("at most 3 options", fourOptions.Error);
+        Assert.Contains("'Panjabi › XL'", leafWithout.Error);
     }
-
     [Fact]
     public async Task Other_tenant_cannot_read_or_delete()
     {

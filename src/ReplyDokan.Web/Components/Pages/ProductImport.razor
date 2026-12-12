@@ -21,11 +21,10 @@
         <tbody>
             <tr><td><code>name</code></td><td>Product name (must be unique)</td></tr>
             <tr><td><code>price</code></td><td>850, ৳1,250 or ৮৫০ — all work</td></tr>
-            <tr><td><code>category</code></td><td><code>Saree > Jamdani</code> (created if it doesn't exist)</td></tr>
             <tr><td><code>aliases</code></td><td><code>kurti | কুর্তি | long kurti</code></td></tr>
-            <tr><td><code>colors</code></td><td><code>Red | Blue | Green</code> (Color option)</td></tr>
-            <tr><td><code>sizes</code></td><td><code>M | L | XL:950</code> (Size option; XL costs 950)</td></tr>
-            <tr><td><code>details</code></td><td><code>Fabric: Half silk | Length: 6 yards</code></td></tr>
+            <tr><td><code>colors</code></td><td><code>Red | Blue | Green</code> (a Color level)</td></tr>
+            <tr><td><code>sizes</code></td><td><code>M | L | XL:950</code> (a Size level; XL costs 950 — under each color if colors are given)</td></tr>
+            <tr><td><code>details</code></td><td><code>Fabric: Half silk | Length: 6 yards</code> (attributes)</td></tr>
             <tr><td><code>stock</code></td><td><code>in_stock</code>, <code>low</code>, <code>out</code></td></tr>
             <tr><td><code>description</code>, <code>active</code></td><td>Description; active = yes / no</td></tr>
         </tbody>
@@ -33,6 +32,7 @@
     <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">
         In Excel, save as <b>"CSV UTF-8 (Comma delimited)"</b> so Bangla text isn't garbled.
         Products with a name that already exists will be updated, not duplicated.
+        For deeper structures (e.g. Fabric → Style → Color), import the basics here and build the rest on the product page.
     </MudText>
     <MudButton Href="samples/products-sample.csv" Variant="Variant.Outlined" Color="Color.Primary"
                StartIcon="@Icons.Material.Outlined.Download" download="replydokan-products-sample.csv">
@@ -81,16 +81,15 @@
         @if (preview.Rows.Count > 0)
         {
             <MudSimpleTable Dense="true" Outlined="true" Hover="true" Class="mb-3" Style="max-height:420px; overflow:auto">
-                <thead><tr><th>Line</th><th>Name</th><th>Category</th><th>Price</th><th>Options</th><th>Details</th><th>Stock</th><th>Active</th></tr></thead>
+                <thead><tr><th>Line</th><th>Name</th><th>Price</th><th>Levels</th><th>Attributes</th><th>Stock</th><th>Active</th></tr></thead>
                 <tbody>
                     @foreach (var r in preview.Rows)
                     {
                         <tr>
                             <td>@r.Line</td>
                             <td><b>@r.Name</b>@if (r.Aliases.Count > 0) {<br /><span class="mud-text-secondary">@string.Join(", ", r.Aliases)</span>}</td>
-                            <td>@r.CategoryDisplay</td>
                             <td>৳@r.Price.ToString("#,0.##")</td>
-                            <td>@string.Join("; ", r.Options.Select(o => $"{o.Name}: {string.Join(", ", o.Values)}"))</td>
+                            <td>@r.Structure</td>
                             <td>@string.Join("; ", r.Details.Select(d => $"{d.Name}: {d.Value}"))</td>
                             <td><StockChip Status="r.StockStatus" /></td>
                             <td>@(r.IsActive ? "Yes" : "No")</td>
@@ -150,8 +149,7 @@
         try
         {
             var outcome = await Importer.ImportAsync(preview.Rows);
-            var cats = outcome.CategoriesCreated > 0 ? $", {outcome.CategoriesCreated} new categories" : "";
-            Snackbar.Add($"Import complete: {outcome.Created} added, {outcome.Updated} updated{cats}", Severity.Success);
+            Snackbar.Add($"Import complete: {outcome.Created} added, {outcome.Updated} updated", Severity.Success);
             Nav.NavigateTo("products");
         }
         catch (Exception ex)

@@ -5,7 +5,7 @@ using ReplyDokan.Tests.Tenancy;
 
 namespace ReplyDokan.Tests.Infrastructure;
 
-/// <summary>Asol SQL Server-e option/variant/detail JSON column round-trip. Docker lage.</summary>
+/// <summary>Asol SQL Server-e product tree (Children JSON) round-trip. Docker lage.</summary>
 [Collection(SqlServerCollection.Name)]
 [Trait("Category", "Integration")]
 public class ProductJsonPersistenceTests(SqlServerFixture fixture)
@@ -15,25 +15,23 @@ public class ProductJsonPersistenceTests(SqlServerFixture fixture)
         new FixedTenantContext(tenant));
 
     [Fact]
-    public async Task Options_variants_details_and_category_round_trip()
+    public async Task Deep_tree_round_trips_and_change_tracking_saves_edits()
     {
         var tenant = Guid.NewGuid();
         int id;
         await using (var db = Db(tenant))
         {
-            var cat = new Category
-            {
-                Name = "Saree " + Guid.NewGuid().ToString("N")[..6],
-                Attributes = [new() { Name = "Color", Kind = AttributeKind.Option, Values = ["Red", "Blue"] }],
-            };
             var p = new Product
             {
-                Name = "Silk Saree " + Guid.NewGuid().ToString("N")[..6], Price = 3200, Category = cat,
-                Options = [new() { Name = "Color", Values = ["Red", "Blue"] }],
-                Details = [new() { Name = "Fabric", Value = "Half silk" }],
+                Name = "Saree " + Guid.NewGuid().ToString("N")[..6], Price = 500,
+                Details = [new() { Name = "Type", Value = "শাড়ি" }],
+                ChildLevel = "Fabric",
+                Children =
+                [
+                    new() { Name = "Silk", ChildLevel = "Style", Children = [new() { Name = "Party", ChildLevel = "Color", Children = [new() { Name = "Red", Price = 5000 }] }] },
+                    new() { Name = "Katan", Price = 800 },
+                ],
             };
-            p.Variants = VariantMatrix.Build(p.Options, []);
-            p.Variants[1].Price = 3500;
             db.Products.Add(p);
             await db.SaveChangesAsync();
             id = p.Id;
@@ -41,12 +39,19 @@ public class ProductJsonPersistenceTests(SqlServerFixture fixture)
 
         await using (var db = Db(tenant))
         {
-            var p = await db.Products.Include(x => x.Category).SingleAsync(x => x.Id == id);
-            Assert.Equal(["Red", "Blue"], p.Options.Single().Values);
-            Assert.Equal("Blue", p.Variants[1].Selections.Single().Value);
-            Assert.Equal(3500, p.PriceFor("Blue"));
-            Assert.Equal("Half silk", p.Details.Single().Value);
-            Assert.Equal(AttributeKind.Option, p.Category!.Attributes.Single().Kind);
+            var p = await db.Products.SingleAsync(x => x.Id == id);
+            Assert.Equal(5000, p.PriceFor("Silk / Party / Red"));
+            Assert.Equal("শাড়ি", p.Details.Single().Value);
+
+            // Nested item bodlale (in-place) EF comparer change dhore save kore
+            p.Children[0].Children[0].Children[0].Price = 5500;
+            await db.SaveChangesAsync();
+        }
+
+        await using (var db = Db(tenant))
+        {
+            var p = await db.Products.SingleAsync(x => x.Id == id);
+            Assert.Equal(5500, p.PriceFor("Silk / Party / Red"));
         }
     }
 
@@ -61,7 +66,7 @@ public class ProductJsonPersistenceTests(SqlServerFixture fixture)
             db.Products.Add(p);
             await db.SaveChangesAsync();
             id = p.Id;
-            // Phase 2-er prothom version-er format: Selections nai
+            // Phase 2-er prothom version-er format: Selections nai, Options NULL
             await db.Database.ExecuteSqlInterpolatedAsync(
                 $"UPDATE Products SET Variants = N'[{{\"InStock\":true,\"Name\":\"M\",\"Price\":null}},{{\"InStock\":true,\"Name\":\"XL\",\"Price\":950}}]', Options = NULL WHERE Id = {id}");
         }
@@ -69,8 +74,8 @@ public class ProductJsonPersistenceTests(SqlServerFixture fixture)
         await using (var db = Db(tenant))
         {
             var p = await db.Products.SingleAsync(x => x.Id == id);
-            p.UpgradeLegacyVariants();
-            Assert.Equal(["M", "XL"], p.Options.Single().Values);
+            p.UpgradeToTree();
+            Assert.Equal("Size", p.ChildLevel);
             Assert.Equal(950, p.PriceFor("XL"));
         }
     }

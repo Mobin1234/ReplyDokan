@@ -1,0 +1,379 @@
+@using ReplyDokan.Core.Catalog
+
+@* Product-er structure builder: bam theke dane step column (Product → Fabric → Style → Color).
+   Je kono level-e thama jay; je kono item-e dam/stock/attribute. Niche selected item-er detail. *@
+
+<div class="pb">
+    <div class="pb__cols" @ref="colsRef">
+        @for (var i = 0; i < Columns.Count; i++)
+        {
+            var ci = i; // lambda-r jonno copy (loop variable capture korle shob shesh i dhore)
+            var col = Columns[ci];
+            var step = ci + 1;
+            var selectedInCol = ci < selected.Count ? selected[ci] : null;
+
+            @if (col.Kind == ColumnKind.AddLevel)
+            {
+                <div class="pb__col pb__col--add">
+                    <div class="pb__colhead">
+                        <span class="pb__step pb__step--ghost">@step</span>
+                        <span class="pb__colname pb__muted">Next level?</span>
+                    </div>
+                    <div class="pb__addlevel">
+                        <p class="pb__q">Does <b>@Display(col.Parent!.Name)</b> come in different types — like colors, sizes or styles?</p>
+                        <label class="pb__lbl">Name this level</label>
+                        <input class="pb__input" placeholder="e.g. Color" @bind="newLevelName" @bind:event="oninput" maxlength="@ProductTree.MaxLevelLength" />
+                        <div class="pb__chips">
+                            @foreach (var s in LevelSuggestions.Where(s => !string.Equals(s, newLevelName, StringComparison.OrdinalIgnoreCase)).Take(6))
+                            {
+                                <button type="button" class="rd-suggest__chip" @onclick="() => newLevelName = s">@s</button>
+                            }
+                        </div>
+                        <label class="pb__lbl">@(string.IsNullOrWhiteSpace(newLevelName) ? "Values" : newLevelName) list</label>
+                        <ChipInput @bind-Values="newLevelValues" Placeholder="e.g. Red, Blue — Enter after each" />
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" Class="mt-3" FullWidth="true"
+                                   Disabled="string.IsNullOrWhiteSpace(newLevelName) || newLevelValues.Count == 0 || selected.Count > ProductTree.MaxDepth"
+                                   OnClick="() => AddLevel(col.Parent!)">
+                            Add @(string.IsNullOrWhiteSpace(newLevelName) ? "level" : newLevelName.Trim()) under @Display(col.Parent!.Name)
+                        </MudButton>
+                        <p class="pb__hint">No? Then <b>@Display(col.Parent!.Name)</b> is sold as it is — just set its price below.</p>
+                        @if (selected.Count > ProductTree.MaxDepth)
+                        {
+                            <p class="pb__hint pb__err">Maximum depth reached (@ProductTree.MaxDepth levels).</p>
+                        }
+                    </div>
+                </div>
+                continue;
+            }
+
+            <div class="pb__col">
+                <div class="pb__colhead">
+                    <span class="pb__step">@step</span>
+                    @if (col.Kind == ColumnKind.Root)
+                    {
+                        <span class="pb__colname">Product</span>
+                    }
+                    else
+                    {
+                        <input class="pb__colname-input" value="@col.Parent!.ChildLevel" title="Rename this level"
+                               @onchange="e => RenameLevel(col.Parent!, e.Value?.ToString())" maxlength="@ProductTree.MaxLevelLength" aria-label="Level name" />
+                        <span class="pb__colcount">@col.Items.Count</span>
+                    }
+                </div>
+
+                <div class="pb__items">
+                    @foreach (var item in col.Items)
+                    {
+                        var isSel = ReferenceEquals(item, selectedInCol);
+                        var info = InfoFor(ci, item);
+                        <div class="pb__item @(isSel ? "pb__item--sel" : "") @(info.InStock ? "" : "pb__item--off")" @onclick="() => Select(ci, item)">
+                            <span class="pb__itemname">@Display(item.Name)</span>
+                            @if (item.Price is decimal own)
+                            {
+                                <span class="pb__price">@ProductTree.Money(own)</span>
+                            }
+                            else if (item.Children.Count == 0 && info.Price is decimal inh)
+                            {
+                                <span class="pb__price pb__price--inh" title="Inherited from a level above">@ProductTree.Money(inh)</span>
+                            }
+                            else if (item.Children.Count == 0)
+                            {
+                                <span class="pb__price pb__price--none">No price</span>
+                            }
+                            @if (!info.InStock)
+                            {
+                                <span class="pb__oos">Out</span>
+                            }
+                            @if (item.Children.Count > 0)
+                            {
+                                <span class="pb__sub">@item.Children.Count</span>
+                                <MudIcon Icon="@Icons.Material.Filled.ChevronRight" Size="Size.Small" Class="pb__chev" />
+                            }
+                            @if (col.Kind != ColumnKind.Root)
+                            {
+                                <button type="button" class="pb__del" title="Remove @Display(item.Name)" @onclick="() => Remove(col.Parent!, item)" @onclick:stopPropagation="true">×</button>
+                            }
+                        </div>
+                    }
+                </div>
+
+                @if (col.Kind != ColumnKind.Root)
+                {
+                    <div class="pb__additem">
+                        <input class="pb__input" placeholder="+ Add @col.Parent!.ChildLevel?.ToLowerInvariant() (Enter)" @bind:get="AddTextFor(col.Parent!)"
+                               @bind:set="v => SetAddText(col.Parent!, v)" @bind:event="oninput"
+                               @onkeydown="e => OnAddKey(e, col.Parent!)" maxlength="@ProductTree.MaxNameLength" />
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    @* ---------------- Detail of selected item ---------------- *@
+    @{ var node = selected[^1]; var path = PathSteps(); var nodeInfo = InfoFor(selected.Count - 1, node); var isRoot = selected.Count == 1; }
+    <div class="pb__detail">
+        <div class="pb__path">
+            @for (var k = 0; k < path.Count; k++)
+            {
+                var stepK = path[k];
+                @if (k > 0)
+                {
+                    <span class="pb__pathsep">›</span>
+                }
+                <span class="pb__pathpart">
+                    <span class="pb__pathlevel">@(stepK.Level ?? "Product")</span>
+                    @Display(stepK.Node.Name)
+                </span>
+            }
+        </div>
+
+        <div class="pb__form">
+            @if (!isRoot)
+            {
+                <div class="pb__field">
+                    <label class="pb__lbl">@(path[^1].Level ?? "Name")</label>
+                    <input class="pb__input" value="@node.Name" @onchange="e => node.Name = e.Value?.ToString() ?? string.Empty" maxlength="@ProductTree.MaxNameLength" />
+                </div>
+            }
+            <div class="pb__field">
+                <label class="pb__lbl">Price</label>
+                <div class="pb__money">
+                    <span>৳</span>
+                    <input type="number" min="0" step="1" inputmode="numeric" value="@node.Price?.ToString("0.##")"
+                           placeholder="@PricePlaceholder(path)"
+                           @onchange="e => SetPrice(node, e.Value?.ToString())" aria-label="Price" />
+                </div>
+                <span class="pb__hint">@PriceHint(path, node)</span>
+            </div>
+            @if (!isRoot)
+            {
+                <div class="pb__field pb__field--switch">
+                    <label class="pb__lbl">In stock</label>
+                    <MudSwitch T="bool" Value="node.InStock" ValueChanged="b => { node.InStock = b; Changed(); }" Color="Color.Success" />
+                    @if (node.Children.Count > 0 && !node.InStock)
+                    {
+                        <span class="pb__hint">Everything under it is out of stock too.</span>
+                    }
+                </div>
+            }
+        </div>
+
+        <div class="pb__attrs">
+            <div class="pb__attrs-head">
+                <span class="pb__lbl">Attributes</span>
+                <span class="pb__hint">Facts the AI can tell customers, e.g. Fabric: Silk. Levels below inherit them.</span>
+            </div>
+            @foreach (var a in InheritedAttributes(path))
+            {
+                <div class="pb__attr pb__attr--inh">
+                    <span class="pb__attrname">@a.Name</span><span class="pb__attrval">@a.Value</span><span class="pb__muted">inherited</span>
+                </div>
+            }
+            @foreach (var a in node.Attributes)
+            {
+                <div class="pb__attr">
+                    <input class="pb__input pb__attrname-input" placeholder="e.g. Fabric" value="@a.Name" @onchange="e => { a.Name = e.Value?.ToString() ?? string.Empty; Changed(); }" maxlength="50" />
+                    <input class="pb__input" placeholder="e.g. Silk" value="@a.Value" @onchange="e => { a.Value = e.Value?.ToString() ?? string.Empty; Changed(); }" maxlength="200" />
+                    <button type="button" class="pb__del pb__del--show" title="Remove attribute" @onclick="() => { node.Attributes.Remove(a); Changed(); }">×</button>
+                </div>
+            }
+            <div class="pb__chips">
+                <button type="button" class="rd-suggest__chip" @onclick="() => { node.Attributes.Add(new ProductDetail()); }">+ Add attribute</button>
+                @foreach (var s in new[] { "Type", "Fabric", "Material", "Weight" }.Where(s => !node.Attributes.Any(a => string.Equals(a.Name, s, StringComparison.OrdinalIgnoreCase))).Take(3))
+                {
+                    <button type="button" class="rd-suggest__chip" @onclick="() => node.Attributes.Add(new ProductDetail { Name = s })">+ @s</button>
+                }
+            </div>
+        </div>
+
+        @if (!isRoot && node.Children.Count > 0 && Siblings(node).Count > 0)
+        {
+            <div class="pb__copy">
+                <MudIcon Icon="@Icons.Material.Outlined.ContentCopy" Size="Size.Small" />
+                <span>Use the same <b>@node.ChildLevel</b> list (@string.Join(", ", node.Children.Take(4).Select(c => c.Name))@(node.Children.Count > 4 ? "…" : "")) for every other <b>@path[^1].Level</b>?</span>
+                <MudSpacer />
+                @if (confirmCopy)
+                {
+                    <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" OnClick="() => CopyToSiblings(node)">Yes, copy to @Siblings(node).Count</MudButton>
+                    <MudButton Size="Size.Small" OnClick="() => confirmCopy = false">Cancel</MudButton>
+                }
+                else
+                {
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" OnClick="() => confirmCopy = true">Copy to all @path[^1].Level?.ToLowerInvariant()s</MudButton>
+                }
+            </div>
+        }
+
+        <div class="pb__status">
+            @if (node.Children.Count > 0)
+            {
+                <span>@Display(node.Name) has <b>@node.Children.Count @node.ChildLevel</b> options. Customers pick one of them.</span>
+            }
+            else if (nodeInfo.Price is null)
+            {
+                <span class="pb__err">Customers can buy <b>@Display(node.Name)</b>, but it has no price yet.</span>
+            }
+            else
+            {
+                <span>Customers buy <b>@(isRoot ? Display(node.Name) : string.Join(" › ", path.Skip(1).Select(p => p.Node.Name)))</b> for <b>@ProductTree.Money(nodeInfo.Price.Value)</b>@(nodeInfo.InStock ? "" : " — currently out of stock").</span>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    /// <summary>Product-er root (naam, dam, attribute, prothom level). Builder etai bodlay.</summary>
+    [Parameter, EditorRequired] public ProductNode Root { get; set; } = default!;
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private enum ColumnKind { Root, Level, AddLevel }
+    private sealed record Column(ColumnKind Kind, ProductNode? Parent, List<ProductNode> Items);
+
+    private static readonly string[] LevelSuggestions = ["Color", "Size", "Type", "Fabric", "Style", "Length", "Weight", "Pack"];
+
+    private ElementReference colsRef;
+    private List<ProductNode> selected = [];
+    private ProductNode? lastRoot;
+    private string newLevelName = "";
+    private List<string> newLevelValues = [];
+    private readonly Dictionary<string, string> addText = [];
+    private bool confirmCopy;
+
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(lastRoot, Root))
+        {
+            lastRoot = Root;
+            selected = [Root];
+        }
+    }
+
+    private List<Column> Columns
+    {
+        get
+        {
+            var cols = new List<Column> { new(ColumnKind.Root, null, [Root]) };
+            foreach (var node in selected)
+            {
+                if (node.Children.Count > 0) cols.Add(new(ColumnKind.Level, node, node.Children));
+                else
+                {
+                    if (ReferenceEquals(node, selected[^1])) cols.Add(new(ColumnKind.AddLevel, node, []));
+                    break;
+                }
+            }
+            return cols;
+        }
+    }
+
+    private static string Display(string? name) => string.IsNullOrWhiteSpace(name) ? "this product" : name;
+
+    private List<ProductPathStep> PathSteps()
+    {
+        var steps = new List<ProductPathStep> { new(null, selected[0]) };
+        for (var k = 1; k < selected.Count; k++)
+            steps.Add(new ProductPathStep(selected[k - 1].ChildLevel, selected[k]));
+        return steps;
+    }
+
+    /// <summary>Column-er item-er hisab kora dam/stock (path: selected[..depth] + item).</summary>
+    private (decimal? Price, bool InStock) InfoFor(int depth, ProductNode item)
+    {
+        var path = PathSteps().Take(depth).ToList();
+        path.Add(new ProductPathStep(depth == 0 ? null : selected[depth - 1].ChildLevel, item));
+        return (ProductTree.EffectivePrice(path), path.All(s => s.Node.InStock));
+    }
+
+    private static List<ProductDetail> InheritedAttributes(List<ProductPathStep> path) =>
+        ProductTree.EffectiveAttributes(path.Take(path.Count - 1).ToList())
+            .Where(a => !path[^1].Node.Attributes.Any(x => string.Equals(x.Name, a.Name, StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+
+    private static string PricePlaceholder(List<ProductPathStep> path)
+    {
+        var inherited = ProductTree.EffectivePrice(path.Take(path.Count - 1).ToList());
+        return inherited is decimal p ? p.ToString("0.##") : "Not set";
+    }
+
+    private string PriceHint(List<ProductPathStep> path, ProductNode node)
+    {
+        var above = path.Take(path.Count - 1).LastOrDefault(s => s.Node.Price is not null);
+        if (node.Price is not null)
+            return node.Children.Count > 0 ? $"Used by every {node.ChildLevel} below unless it has its own price." : "";
+        if (above is not null) return $"Empty: uses {ProductTree.Money(above.Node.Price!.Value)} from {Display(above.Node.Name)}.";
+        return node.Children.Count > 0 ? $"Optional — you can set prices on each {node.ChildLevel} instead." : "Set a price so customers can order it.";
+    }
+
+    private List<ProductNode> Siblings(ProductNode node)
+    {
+        var idx = selected.IndexOf(node);
+        return idx <= 0 ? [] : selected[idx - 1].Children.Where(c => !ReferenceEquals(c, node)).ToList();
+    }
+
+    private void Select(int column, ProductNode item)
+    {
+        selected = selected.Take(column).Append(item).ToList();
+        newLevelName = "";
+        newLevelValues = [];
+        confirmCopy = false;
+    }
+
+    private void SetPrice(ProductNode node, string? text)
+    {
+        node.Price = decimal.TryParse(text, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var p) && p >= 0 ? p : null;
+        Changed();
+    }
+
+    private void AddLevel(ProductNode parent)
+    {
+        parent.ChildLevel = newLevelName.Trim();
+        parent.Children = newLevelValues.Select(v => new ProductNode { Name = v }).ToList();
+        newLevelName = "";
+        newLevelValues = [];
+        Changed();
+    }
+
+    private void RenameLevel(ProductNode parent, string? name)
+    {
+        if (!string.IsNullOrWhiteSpace(name)) parent.ChildLevel = name.Trim();
+        Changed();
+    }
+
+    private string AddTextFor(ProductNode parent) => addText.GetValueOrDefault(parent.Id, string.Empty);
+
+    private void SetAddText(ProductNode parent, string? value) => addText[parent.Id] = value ?? string.Empty;
+
+    private void OnAddKey(KeyboardEventArgs e, ProductNode parent)
+    {
+        if (e.Key != "Enter") return;
+        var text = addText.GetValueOrDefault(parent.Id, "").Trim();
+        if (text.Length == 0) return;
+        foreach (var name in text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            if (!parent.Children.Any(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase)))
+                parent.Children.Add(new ProductNode { Name = name });
+        addText[parent.Id] = "";
+        Changed();
+    }
+
+    private void Remove(ProductNode parent, ProductNode item)
+    {
+        parent.Children.Remove(item);
+        var idx = selected.IndexOf(item);
+        if (idx >= 0) selected = selected.Take(idx).ToList();
+        if (parent.Children.Count == 0) parent.ChildLevel = null;
+        Changed();
+    }
+
+    private void CopyToSiblings(ProductNode node)
+    {
+        foreach (var s in Siblings(node))
+        {
+            s.ChildLevel = node.ChildLevel;
+            s.Children = node.Children.Select(c => c.DeepClone()).ToList();
+        }
+        confirmCopy = false;
+        Changed();
+    }
+
+    private void Changed() => OnChanged.InvokeAsync();
+}

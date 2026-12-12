@@ -27,8 +27,7 @@ public class ProductCsvImporterTests
         Assert.Equal(20, preview.Rows.Count);
 
         var outcome = await importer.ImportAsync(preview.Rows);
-        // Women, Kurti, Three Piece, Hijab, Abaya, Kids, Saree, Silk, Jamdani, Men, Panjabi, Footwear, Accessories
-        Assert.Equal(new ImportOutcome(20, 0, 13), outcome);
+        Assert.Equal(new ImportOutcome(20, 0), outcome);
 
         var products = await sp.GetRequiredService<ProductService>().ListAsync();
         Assert.Equal(20, products.Count);
@@ -85,38 +84,34 @@ public class ProductCsvImporterTests
     }
 
     [Fact]
-    public async Task Imports_categories_colors_sizes_and_details()
+    public async Task Imports_colors_sizes_and_details_as_levels()
     {
-        var csv = "name,price,category,colors,sizes,details\n" +
-                  "Silk Saree,3200,Saree > Silk,Red | Blue,,\"Fabric: Half silk | Length: 6 yards, with blouse\"\n" +
-                  "Jamdani,6500,Saree > Jamdani,,,\n" +
-                  "Kurti,850,Women > Kurti,Red,M | XL:950,\n";
+        var csv = "name,price,colors,sizes,details\n" +
+                  "Silk Saree,3200,Red | Blue,,\"Fabric: Half silk | Length: 6 yards, with blouse\"\n" +
+                  "Jamdani,6500,,,\n" +
+                  "Kurti,850,Red | Black,M | XL:950,\n";
         await using var sp = TestHost.Create(Guid.NewGuid().ToString(), TenantA);
         var importer = sp.GetRequiredService<ProductCsvImporter>();
 
         var preview = importer.Parse(Csv(csv));
         Assert.Empty(preview.Errors);
-        var outcome = await importer.ImportAsync(preview.Rows);
-        Assert.Equal(new ImportOutcome(3, 0, 5), outcome); // Saree, Silk, Jamdani, Women, Kurti
+        Assert.Equal("Color: Red, Black → Size: M, XL", preview.Rows[2].Structure);
+        Assert.Equal(new ImportOutcome(3, 0), await importer.ImportAsync(preview.Rows));
 
-        var catalog = await sp.GetRequiredService<CategoryService>().GetCatalogAsync();
         var products = await sp.GetRequiredService<ProductService>().ListAsync();
 
         var saree = products.Single(p => p.Name == "Silk Saree");
-        Assert.Equal("Saree › Silk", catalog.Path(saree.CategoryId));
-        Assert.Equal(["Red", "Blue"], Assert.Single(saree.Options).Values);
-        Assert.Equal("Length", saree.Details[1].Name);
+        Assert.Equal("Color", saree.ChildLevel);
+        Assert.Equal(["Red", "Blue"], saree.Children.Select(c => c.Name));
         Assert.Equal("6 yards, with blouse", saree.Details[1].Value);
 
+        Assert.Single(ProductTree.Sellable(products.Single(p => p.Name == "Jamdani")));
+
         var kurti = products.Single(p => p.Name == "Kurti");
-        Assert.Equal(["Red / M", "Red / XL"], kurti.Variants.Select(v => v.Name));
-        Assert.Equal(950, kurti.PriceFor("Red / XL"));
-
-        // Abar import korle same category reuse hoy, notun banay na
-        var again = await importer.ImportAsync(importer.Parse(Csv("name,price,category\nNew Saree,100,saree > SILK\n")).Rows);
-        Assert.Equal(0, again.CategoriesCreated);
+        Assert.Equal(["Red / M", "Red / XL", "Black / M", "Black / XL"], ProductTree.Sellable(kurti).Select(i => i.Name));
+        Assert.Equal(950, kurti.PriceFor("Black / XL"));
+        Assert.Equal(850, kurti.PriceFor("Red / M"));
     }
-
     [Fact]
     public void Bad_details_are_reported()
     {

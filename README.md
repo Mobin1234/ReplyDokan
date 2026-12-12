@@ -96,24 +96,25 @@ Notun tenant-er data entity: `ITenantOwned` implement korlei query filter + `Ten
 | 2.3 | `ShopSettings` (`/settings`): delivery charge, payment info, FAQ, comment template `{name}` | ✅ save → reload |
 | 2.4 | `/products/import` CSV (preview → all-or-nothing import, naam diye update) | ✅ sample 20 product import |
 
-**Catalog page (`/products`)** — Shopify Polaris / Adobe Commerce tree pattern style:
+**Fully customizable product structure (`ProductNode` tree):**
 
-- Bam-e **category tree** (expand/collapse, product count, hover-e `+` diye sub-category).
-- Majhe breadcrumb + **sub-category tile** (Saree › Silk, Katan, Chiffon …), click kore niche nama.
-- Niche oi node-er **product list**; row khulle variant (Color: Red ৳5,000 / Blue ৳5,200) — dam o stock sheikhanei edit + "Save prices".
-- **Quick add**: category-te dariye naam (path theke: "Party Silk Saree"), dam, color → variant shoho product.
-- URL-e `?category=ID`, tai reload/share korle eki jaygay.
+Seller nije thik kore koto level, prottek level-er naam, ar kon level-e dam/attribute — kono fixed niyom nai:
 
-**Flexible attribute (Phase 2 improvement):**
+```
+Cotton Saree ৳500 (Type: Silk saree, Color: Red)              ← ekhanei thama, ekta item
+Saree › Fabric: Silk › Style: Party › Color: Red ৳5,000        ← jotodur khushi
+             › Katan ৳800                                     ← branch alada level-e thamte pare
+```
 
-- **Category tree** (`/products/categories`): Saree › Jamdani … (max 4 level). Prottek category-te attribute template
-  (Option ba Detail + suggested value). Sub-category parent-er attribute inherit kore, nijer value jog korte pare.
-- **Product** (`/products/new`): category bachhle attribute pre-fill hoy.
-  - **Options** (customer bachhe: Color, Size — max 3) → shob combination = **variant** (alada dam, stock, SKU; max 100).
-  - **Details** (fixed: Fabric, Length).
-  - Dan pashe "How the AI sees this product" preview (`ProductDescriber`, Phase 6-e AI prompt-eo eta jabe).
-- Purono size-only data load-er shomoy nijei `Size` option-e upgrade hoy (`Product.UpgradeLegacyVariants`).
-- CSV-e notun column: `category` (`Saree > Jamdani`), `colors`, `details` (`Fabric: Silk | Length: 6 yards`).
+- Product nije root (`Price`, `Details` = attribute, `ChildLevel`, `Children`); niche `ProductNode` (naam, dam?, stock, attribute, `ChildLevel`, `Children`), max 5 level / 500 item.
+- Dam o attribute **upore theke niche inherit** hoy; niche dile override. Out of stock niche-r shob-e jay.
+- Bikri-joggo item = shesh level (child nai). Protteker (nije ba upore) dam lagbe — save-e check.
+- Editor (`/products/new`): **step column** builder — ① Product → ② Fabric → ③ Style → ④ Color (bam theke dane, step number + level naam).
+  Item click korle pashe tar niche-r level; na thakle "Add a level under …". Niche selected item-er dam/stock/attribute,
+  "Copy to all …" (ek list shob sibling-e). Shesh-e "How the AI sees it" (`ProductDescriber`, Phase 6-e AI prompt).
+- Purono format (Options/Variants, size-only) load-er shomoy nijei tree-te convert (`Product.UpgradeToTree`); save-e notun format.
+- CSV: `colors` / `sizes` column → Color / Size level (duitai thakle Color › Size). Gobhir structure builder-e.
+- Purono Category feature UI theke bad (confusing chilo); `Categories` table/data DB-te ache, use hoy na.
 
 Sample CSV: `src/ReplyDokan.Web/wwwroot/samples/products-sample.csv` (app-e "Sample CSV download").
 DB access Blazor page theke `IAppDbContextFactory` diye (prottek operation-e notun DbContext).

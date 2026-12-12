@@ -61,9 +61,9 @@ public class ProductTextTests
     }
 
     [Fact]
-    public void Variant_price_falls_back_to_base_price()
+    public void Item_price_falls_back_to_base_price()
     {
-        var p = new Product { Price = 850, Variants = [new() { Name = "M" }, new() { Name = "XL", Price = 950 }] };
+        var p = new Product { Price = 850, ChildLevel = "Size", Children = [new() { Name = "M" }, new() { Name = "XL", Price = 950 }] };
 
         Assert.Equal(850, p.PriceFor("m"));
         Assert.Equal(950, p.PriceFor("XL"));

@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 
 namespace ReplyDokan.Core.Catalog;
@@ -9,12 +8,19 @@ namespace ReplyDokan.Core.Catalog;
 /// </summary>
 public static class ProductDescriber
 {
+    public const int MaxItemsListed = 60;
+
     public static string Describe(Product p, string? categoryPath = null)
     {
         var sb = new StringBuilder();
-        sb.Append(p.Name);
+        var items = ProductTree.Sellable(p);
+
+        sb.Append(string.IsNullOrWhiteSpace(p.Name) ? "(product name)" : p.Name.Trim());
         if (!string.IsNullOrWhiteSpace(categoryPath)) sb.Append($" ({categoryPath})");
-        sb.Append($" — {Money(p.Price)}");
+        if (items.Count == 1 && items[0].Path.Count == 1)
+            sb.Append(items[0].Price is decimal single ? $" — {ProductTree.Money(single)}" : " — price not set");
+        else
+            sb.Append($" — {ProductTree.FormatPriceRange(p)}");
         if (!p.IsActive) sb.Append(" [inactive: do not offer]");
         sb.AppendLine();
 
@@ -22,18 +28,26 @@ public static class ProductDescriber
             sb.AppendLine($"Also called: {string.Join(", ", p.Aliases)}");
 
         foreach (var d in p.Details.Where(d => !string.IsNullOrWhiteSpace(d.Name) && !string.IsNullOrWhiteSpace(d.Value)))
-            sb.AppendLine($"{d.Name}: {d.Value}");
+            sb.AppendLine($"{d.Name.Trim()}: {d.Value.Trim()}");
 
-        foreach (var o in p.Options.Where(o => o.Values.Count > 0))
-            sb.AppendLine($"{o.Name} options: {string.Join(", ", o.Values)}");
-
-        var differentPrice = p.Variants.Where(v => v.Price is decimal vp && vp != p.Price).ToList();
-        if (differentPrice.Count > 0)
-            sb.AppendLine($"Price differs for: {string.Join(", ", differentPrice.Select(v => $"{v.Name} = {Money(v.Price!.Value)}"))}");
-
-        var outOfStock = p.Variants.Where(v => !v.InStock).Select(v => v.Name).ToList();
-        if (outOfStock.Count > 0)
-            sb.AppendLine($"Out of stock: {string.Join(", ", outOfStock)}");
+        if (p.Children.Count > 0)
+        {
+            var levels = ProductTree.LevelNames(p).Select(l => string.Join("/", l));
+            sb.AppendLine($"Customer chooses: {string.Join(" → ", levels)}");
+            foreach (var item in items.Take(MaxItemsListed))
+            {
+                sb.Append("- ").Append(item.Choices).Append(" — ");
+                sb.Append(item.Price is decimal price ? ProductTree.Money(price) : "price not set");
+                if (!item.InStock) sb.Append(" (out of stock)");
+                // Root-er upore jog hoyeche emon attribute (level-e deya)
+                var extra = item.Attributes.Where(a => !p.Details.Any(d =>
+                    string.Equals(d.Name, a.Name, StringComparison.OrdinalIgnoreCase) && string.Equals(d.Value, a.Value, StringComparison.OrdinalIgnoreCase))).ToList();
+                if (extra.Count > 0) sb.Append(" [").Append(string.Join(", ", extra.Select(a => $"{a.Name}: {a.Value}"))).Append(']');
+                sb.AppendLine();
+            }
+            if (items.Count > MaxItemsListed)
+                sb.AppendLine($"... and {items.Count - MaxItemsListed} more");
+        }
 
         sb.AppendLine(p.StockStatus switch
         {
@@ -47,6 +61,4 @@ public static class ProductDescriber
 
         return sb.ToString().TrimEnd();
     }
-
-    private static string Money(decimal amount) => "৳" + amount.ToString("#,0.##", CultureInfo.InvariantCulture);
 }

@@ -1,12 +1,10 @@
 @page "/products/new"
 @page "/products/{Id:int}"
 
-@using System.ComponentModel.DataAnnotations
 @using ReplyDokan.Core.Catalog
 @using ReplyDokan.Infrastructure.Catalog
 
 @inject ProductService Products
-@inject CategoryService Categories
 @inject NavigationManager Nav
 @inject ISnackbar Snackbar
 
@@ -26,7 +24,7 @@
 <div class="rd-page-head">
     <div>
         <MudBreadcrumbs Items="breadcrumbs" Class="px-0 pt-0 pb-1" />
-        <MudText Typo="Typo.h4">@(IsNew ? "New product" : (string.IsNullOrWhiteSpace(draft.Name) ? "Edit product" : draft.Name))</MudText>
+        <MudText Typo="Typo.h4">@(string.IsNullOrWhiteSpace(root.Name) ? (IsNew ? "New product" : "Edit product") : root.Name)</MudText>
     </div>
     <MudStack Row="true" Spacing="2">
         <MudButton Href="products" Variant="Variant.Text">Cancel</MudButton>
@@ -41,537 +39,149 @@
     <MudAlert Severity="Severity.Error" Class="mb-4" ShowCloseIcon="true" CloseIconClicked="() => error = null">@error</MudAlert>
 }
 
-<EditForm EditContext="editContext">
-    <DataAnnotationsValidator />
-    <MudGrid Spacing="4">
-        <MudItem xs="12" md="8">
-
-            @* ---------------- 1. Basic information ---------------- *@
-            <MudPaper Outlined="true" Class="rd-card">
-                <div class="rd-card__head">
-                    <span class="rd-step">1</span>
-                    <div>
-                        <MudText Typo="Typo.h6">Basic information</MudText>
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary">Name, price and where this product belongs.</MudText>
-                    </div>
-                </div>
-
-                <MudGrid Spacing="3">
-                    <MudItem xs="12" sm="7">
-                        <MudTextField @bind-Value="draft.Name" For="() => draft.Name" Label="Product name" Variant="Variant.Outlined"
-                                      Placeholder="e.g. Silk Saree" Immediate="true" />
-                    </MudItem>
-                    <MudItem xs="12" sm="5">
-                        <MudNumericField T="decimal" @bind-Value="draft.Price" For="() => draft.Price" Label="Base price" Adornment="Adornment.Start"
-                                         AdornmentText="৳" Min="0" HideSpinButtons="true" Variant="Variant.Outlined" Immediate="true"
-                                         HelperText="Used unless a variant has its own price" />
-                    </MudItem>
-                    <MudItem xs="12" sm="7">
-                        <MudSelect T="int?" Value="draft.CategoryId" ValueChanged="OnCategoryChanged" Label="Category" Variant="Variant.Outlined"
-                                   HelperText="Categories pre-fill options and details for you">
-                            <MudSelectItem T="int?" Value="null">No category</MudSelectItem>
-                            @foreach (var (c, depth) in catalog.Flat)
-                            {
-                                <MudSelectItem T="int?" Value="c.Id"><span style="padding-left:@(depth * 16)px">@(depth > 0 ? "↳ " : "")@c.Name</span></MudSelectItem>
-                            }
-                        </MudSelect>
-                        <MudLink Href="products/categories" Typo="Typo.caption" Class="ml-1">Manage categories</MudLink>
-                    </MudItem>
-                    <MudItem xs="12" sm="5">
-                        <MudSelect T="StockStatus" @bind-Value="draft.StockStatus" Label="Overall stock" Variant="Variant.Outlined">
-                            <MudSelectItem Value="StockStatus.InStock">In stock</MudSelectItem>
-                            <MudSelectItem Value="StockStatus.LowStock">Low stock</MudSelectItem>
-                            <MudSelectItem Value="StockStatus.OutOfStock">Out of stock</MudSelectItem>
-                        </MudSelect>
-                    </MudItem>
-                    <MudItem xs="12">
-                        <ChipInput Label="Other names customers use" @bind-Values="draft.Aliases"
-                                   Placeholder="e.g. saree, শাড়ি, sharee — press Enter after each"
-                                   HelperText="The AI recognises the product by any of these names, in Bangla, Banglish or English." />
-                    </MudItem>
-                    <MudItem xs="12">
-                        <MudTextField @bind-Value="draft.Description" For="() => draft.Description" Label="Description (optional)" Lines="3"
-                                      Variant="Variant.Outlined" Immediate="true" Placeholder="Anything else a customer might ask about" />
-                    </MudItem>
-                    <MudItem xs="12">
-                        <MudSwitch T="bool" @bind-Value="draft.IsActive" Color="Color.Primary">
-                            Active — the AI offers this product to customers
-                        </MudSwitch>
-                    </MudItem>
-                </MudGrid>
-            </MudPaper>
-
-            @* ---------------- 2. Options ---------------- *@
-            <MudPaper Outlined="true" Class="rd-card mt-4">
-                <div class="rd-card__head">
-                    <span class="rd-step">2</span>
-                    <div>
-                        <MudText Typo="Typo.h6">Options</MudText>
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                            Choices the customer makes, like <b>Color</b> or <b>Size</b>. Every combination becomes a variant with its own price and stock.
-                        </MudText>
-                    </div>
-                </div>
-
-                @if (draft.Options.Count == 0)
-                {
-                    <div class="rd-empty-inline">
-                        <MudIcon Icon="@Icons.Material.Outlined.Tune" Color="Color.Default" />
-                        <span>No options — this product comes in one version only.</span>
-                    </div>
-                }
-
-                @foreach (var option in draft.Options)
-                {
-                    <div class="rd-option">
-                        <div class="rd-option__head">
-                            <MudTextField T="string" Value="option.Name" ValueChanged="v => RenameOption(option, v)" Label="Option name"
-                                          Placeholder="e.g. Color" Variant="Variant.Outlined" Margin="Margin.Dense" Class="rd-option__name" />
-                            <MudTooltip Text="Remove option">
-                                <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" OnClick="() => RemoveOption(option)" aria-label="Remove option" />
-                            </MudTooltip>
-                        </div>
-                        <ChipInput Values="option.Values" ValuesChanged="v => SetOptionValues(option, v)"
-                                   Placeholder="@($"Add {(string.IsNullOrWhiteSpace(option.Name) ? "value" : option.Name.ToLowerInvariant())}s — e.g. {ExampleValues(option.Name)}")"
-                                   Suggestions="TemplateValues(option.Name, AttributeKind.Option)"
-                                   SuggestionsLabel="From category:" />
-                    </div>
-                }
-
-                <div class="rd-add-row">
-                    <MudButton StartIcon="@Icons.Material.Filled.Add" Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
-                               OnClick="() => AddOption(string.Empty)" Disabled="draft.Options.Count >= Product.MaxOptions">
-                        Add option
-                    </MudButton>
-                    @foreach (var name in SuggestedOptionNames.Take(5))
-                    {
-                        <button type="button" class="rd-suggest__chip" @onclick="() => AddOption(name)">+ @name</button>
-                    }
-                    @if (draft.Options.Count >= Product.MaxOptions)
-                    {
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">Up to @Product.MaxOptions options per product.</MudText>
-                    }
-                </div>
-            </MudPaper>
-
-            @* ---------------- 3. Variants ---------------- *@
-            @if (combinationCount > 0)
-            {
-                <MudPaper Outlined="true" Class="rd-card mt-4">
-                    <div class="rd-card__head">
-                        <span class="rd-step">3</span>
-                        <div style="flex:1">
-                            <MudText Typo="Typo.h6">Variants <span class="rd-count">@draft.Variants.Count</span></MudText>
-                            <MudText Typo="Typo.body2" Class="mud-text-secondary">Leave price empty to use the base price (৳@draft.Price.ToString("#,0.##")). Turn off what's out of stock.</MudText>
-                        </div>
-                    </div>
-
-                    @if (combinationCount > Product.MaxVariants)
-                    {
-                        <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">
-                            These options make @combinationCount combinations. The limit is @Product.MaxVariants — remove some values.
-                        </MudAlert>
-                    }
-                    else
-                    {
-                        <div class="rd-bulk">
-                            <MudNumericField T="decimal?" @bind-Value="bulkPrice" Label="Same price for all" Adornment="Adornment.Start" AdornmentText="৳"
-                                             Min="0" HideSpinButtons="true" Variant="Variant.Outlined" Margin="Margin.Dense" Class="rd-bulk__price" />
-                            <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" OnClick="ApplyBulkPrice">Apply</MudButton>
-                            <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="ClearPrices">Use base price</MudButton>
-                            <MudSpacer />
-                            <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="() => SetAllStock(true)">All in stock</MudButton>
-                        </div>
-
-                        <div class="rd-table-wrap">
-                            <table class="rd-vtable">
-                                <thead>
-                                    <tr>
-                                        <th>Variant</th>
-                                        <th style="width:150px">Price</th>
-                                        <th style="width:140px">SKU <span class="mud-text-secondary">(optional)</span></th>
-                                        <th style="width:90px; text-align:center">In stock</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach (var v in draft.Variants)
-                                    {
-                                        <tr class="@(v.InStock ? "" : "rd-vtable__off")">
-                                            <td>
-                                                @foreach (var s in v.Selections)
-                                                {
-                                                    <span class="rd-vchip" title="@s.Option">@s.Value</span>
-                                                }
-                                            </td>
-                                            <td>
-                                                <MudNumericField T="decimal?" @bind-Value="v.Price" Adornment="Adornment.Start" AdornmentText="৳"
-                                                                 Min="0" HideSpinButtons="true" Variant="Variant.Outlined" Margin="Margin.Dense"
-                                                                 Placeholder="@draft.Price.ToString("0.##")" Immediate="true" />
-                                            </td>
-                                            <td>
-                                                <MudTextField @bind-Value="v.Sku" Variant="Variant.Outlined" Margin="Margin.Dense" Placeholder="—" MaxLength="50" />
-                                            </td>
-                                            <td style="text-align:center">
-                                                <MudSwitch T="bool" @bind-Value="v.InStock" Color="Color.Success" aria-label="@($"{v.Name} in stock")" />
-                                            </td>
-                                        </tr>
-                                    }
-                                </tbody>
-                            </table>
-                        </div>
-                    }
-                </MudPaper>
-            }
-
-            @* ---------------- 4. Details ---------------- *@
-            <MudPaper Outlined="true" Class="rd-card mt-4">
-                <div class="rd-card__head">
-                    <span class="rd-step">@(combinationCount > 0 ? "4" : "3")</span>
-                    <div>
-                        <MudText Typo="Typo.h6">Details</MudText>
-                        <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                            Fixed facts the customer can't choose, like <b>Fabric</b> or <b>Length</b>. The AI uses these to answer questions.
-                        </MudText>
-                    </div>
-                </div>
-
-                @foreach (var d in draft.Details)
-                {
-                    <div class="rd-detail">
-                        <MudTextField @bind-Value="d.Name" Label="Detail" Placeholder="e.g. Fabric" Variant="Variant.Outlined" Margin="Margin.Dense"
-                                      Class="rd-detail__name" Immediate="true" />
-                        <div class="rd-detail__value">
-                            <MudTextField @bind-Value="d.Value" Label="Value" Placeholder="@ExampleDetail(d.Name)" Variant="Variant.Outlined"
-                                          Margin="Margin.Dense" Immediate="true" />
-                            @{ var picks = TemplateValues(d.Name, AttributeKind.Detail).Where(x => !string.Equals(x, d.Value, StringComparison.OrdinalIgnoreCase)).Take(8).ToList(); }
-                            @if (picks.Count > 0)
-                            {
-                                <div class="rd-suggest">
-                                    @foreach (var pick in picks)
-                                    {
-                                        <button type="button" class="rd-suggest__chip" @onclick="() => d.Value = pick">@pick</button>
-                                    }
-                                </div>
-                            }
-                        </div>
-                        <MudIconButton Icon="@Icons.Material.Outlined.Close" Size="Size.Small" OnClick="() => draft.Details.Remove(d)" aria-label="Remove detail" Class="mt-2" />
-                    </div>
-                }
-
-                <div class="rd-add-row">
-                    <MudButton StartIcon="@Icons.Material.Filled.Add" Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" OnClick="() => AddDetail(string.Empty)">
-                        Add detail
-                    </MudButton>
-                    @foreach (var name in SuggestedDetailNames.Take(5))
-                    {
-                        <button type="button" class="rd-suggest__chip" @onclick="() => AddDetail(name)">+ @name</button>
-                    }
-                </div>
-            </MudPaper>
-
-            <div class="rd-page-foot">
-                <MudButton Href="products" Variant="Variant.Text">Cancel</MudButton>
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="saving" StartIcon="@Icons.Material.Filled.Check">
-                    @(saving ? "Saving..." : "Save product")
-                </MudButton>
-            </div>
+@* ---------------- 1. Basics ---------------- *@
+<MudPaper Outlined="true" Class="rd-card">
+    <div class="rd-card__head">
+        <span class="rd-step">1</span>
+        <div>
+            <MudText Typo="Typo.h6">What are you selling?</MudText>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">The product's name and how customers refer to it.</MudText>
+        </div>
+    </div>
+    <MudGrid Spacing="3">
+        <MudItem xs="12" sm="7">
+            <MudTextField T="string" Value="root.Name" ValueChanged="v => { root.Name = v ?? string.Empty; }" Label="Product name" Variant="Variant.Outlined"
+                          Placeholder="e.g. Saree" Immediate="true" MaxLength="200" />
         </MudItem>
-
-        @* ---------------- Preview ---------------- *@
-        <MudItem xs="12" md="4">
-            <div class="rd-sticky">
-                <MudPaper Outlined="true" Class="rd-card">
-                    <div class="rd-preview__head">
-                        <MudIcon Icon="@Icons.Material.Outlined.SmartToy" Color="Color.Primary" Size="Size.Small" />
-                        <MudText Typo="Typo.subtitle1"><b>How the AI sees this product</b></MudText>
-                    </div>
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-2">
-                        This is what the AI knows when a customer asks. It won't make up prices or stock beyond this.
-                    </MudText>
-                    <pre class="rd-preview">@PreviewText</pre>
-
-                    <div class="rd-stats">
-                        <div><span>@draft.Options.Count(o => o.Values.Count > 0)</span>options</div>
-                        <div><span>@draft.Variants.Count</span>variants</div>
-                        <div><span>@draft.Variants.Count(v => !v.InStock)</span>out of stock</div>
-                    </div>
-                </MudPaper>
-
-                <MudPaper Outlined="true" Class="rd-card mt-4 rd-tips">
-                    <MudText Typo="Typo.subtitle2" Class="mb-1">Example</MudText>
-                    <MudText Typo="Typo.body2">
-                        <b>Saree</b> with options <b>Color</b> (Red, Blue) and <b>Length</b> (5.5 yd, 6 yd) gives 4 variants.
-                        Add <b>Fabric: Half silk</b> as a detail.
-                    </MudText>
-                </MudPaper>
-            </div>
+        <MudItem xs="12" sm="5">
+            <MudSelect T="StockStatus" @bind-Value="stockStatus" Label="Overall stock" Variant="Variant.Outlined">
+                <MudSelectItem Value="StockStatus.InStock">In stock</MudSelectItem>
+                <MudSelectItem Value="StockStatus.LowStock">Low stock</MudSelectItem>
+                <MudSelectItem Value="StockStatus.OutOfStock">Out of stock</MudSelectItem>
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12">
+            <ChipInput Label="Other names customers use" @bind-Values="aliases"
+                       Placeholder="e.g. sharee, শাড়ি — press Enter after each"
+                       HelperText="The AI recognises the product by any of these names, in Bangla, Banglish or English." />
+        </MudItem>
+        <MudItem xs="12" md="8">
+            <MudTextField @bind-Value="description" Label="Description (optional)" Lines="2" Variant="Variant.Outlined"
+                          Placeholder="Anything else a customer might ask about" MaxLength="2000" />
+        </MudItem>
+        <MudItem xs="12" md="4" Class="d-flex align-center">
+            <MudSwitch T="bool" @bind-Value="isActive" Color="Color.Primary">Active — the AI offers it</MudSwitch>
         </MudItem>
     </MudGrid>
-</EditForm>
+</MudPaper>
+
+@* ---------------- 2. Structure & prices ---------------- *@
+<MudPaper Outlined="true" Class="rd-card mt-4">
+    <div class="rd-card__head">
+        <span class="rd-step">2</span>
+        <div style="flex:1">
+            <MudText Typo="Typo.h6">Types, prices &amp; details</MudText>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                Go as deep as you need, step by step — e.g. <b>Saree → Fabric → Style → Color</b> — or stop at the product and just set its price.
+                Prices and attributes flow down to the levels below unless you change them.
+            </MudText>
+        </div>
+    </div>
+    <ProductBuilder Root="root" OnChanged="StateHasChanged" />
+</MudPaper>
+
+@* ---------------- 3. Preview ---------------- *@
+<MudPaper Outlined="true" Class="rd-card mt-4">
+    <div class="rd-card__head">
+        <span class="rd-step">3</span>
+        <div style="flex:1">
+            <MudText Typo="Typo.h6">How the AI sees it</MudText>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">This is everything the AI may tell a customer. It won't invent prices or stock.</MudText>
+        </div>
+        <div class="rd-stats rd-stats--inline">
+            <div><span>@sellable.Count</span>@(sellable.Count == 1 ? "item" : "items")</div>
+            <div><span>@sellable.Count(s => s.Price is null)</span>no price</div>
+            <div><span>@sellable.Count(s => !s.InStock)</span>out of stock</div>
+        </div>
+    </div>
+    <pre class="rd-preview">@preview</pre>
+</MudPaper>
+
+<div class="rd-page-foot">
+    <MudButton Href="products" Variant="Variant.Text">Cancel</MudButton>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="saving" StartIcon="@Icons.Material.Filled.Check">
+        @(saving ? "Saving..." : "Save product")
+    </MudButton>
+</div>
 
 @code {
     [Parameter] public int? Id { get; set; }
 
-    /// <summary>Catalog theke "Open full editor": notun product-e category age theke bachai.</summary>
-    [SupplyParameterFromQuery(Name = "category")] public int? CategoryQuery { get; set; }
-
     private bool IsNew => Id is null;
-    private Draft draft = new();
-    private EditContext editContext = default!;
-    private CategoryCatalog catalog = new([]);
-    private List<AttributeTemplate> templates = [];
-    private decimal? bulkPrice;
+
+    // Root node = product nije (naam, dam, attribute, prothom level). Builder etai bodlay.
+    private ProductNode root = new() { Id = "root" };
+    private List<string> aliases = [];
+    private string? description;
+    private bool isActive = true;
+    private StockStatus stockStatus = StockStatus.InStock;
+
     private string? error;
     private bool loaded, notFound, saving;
-    private int combinationCount;
-
-    private static readonly string[] CommonOptions = ["Color", "Size"];
-    private static readonly string[] CommonDetails = ["Fabric", "Material", "Length", "Weight"];
 
     private List<BreadcrumbItem> breadcrumbs => [new("Products", "products"), new(IsNew ? "New" : "Edit", null, disabled: true)];
 
+    private Product Current => new()
+    {
+        Id = Id ?? 0,
+        Name = root.Name,
+        Price = root.Price,
+        Details = root.Attributes,
+        ChildLevel = root.ChildLevel,
+        Children = root.Children,
+        Aliases = aliases,
+        Description = description,
+        IsActive = isActive,
+        StockStatus = stockStatus,
+    };
+
+    private List<SellableItem> sellable => ProductTree.Sellable(Current);
+    private string preview => ProductDescriber.Describe(Current);
+
     protected override async Task OnInitializedAsync()
     {
-        catalog = await Categories.GetCatalogAsync();
-
         if (Id is int id)
         {
             var p = await Products.GetAsync(id);
             if (p is null) { notFound = true; return; }
-            draft = Draft.From(p);
+            root = new ProductNode
+            {
+                Id = "root", Name = p.Name, Price = p.Price, Attributes = p.Details,
+                ChildLevel = p.ChildLevel, Children = p.Children,
+            };
+            aliases = [.. p.Aliases];
+            description = p.Description;
+            isActive = p.IsActive;
+            stockStatus = p.StockStatus;
         }
-
-        editContext = new EditContext(draft);
-        templates = catalog.EffectiveAttributes(draft.CategoryId);
-        if (IsNew && CategoryQuery is int cq && catalog.Find(cq) is not null)
-        {
-            OnCategoryChanged(cq);
-            draft.Name = catalog.SuggestProductName(cq);
-        }
-        RecountCombinations();
         loaded = true;
-    }
-
-    // ---------- Category & templates ----------
-
-    private void OnCategoryChanged(int? categoryId)
-    {
-        draft.CategoryId = categoryId;
-        templates = catalog.EffectiveAttributes(categoryId);
-
-        // Category-r attribute gulo (ja ekhono nai) khali row hishebe jog — seller shudhu value bachhe.
-        foreach (var t in templates)
-        {
-            if (t.Kind == AttributeKind.Option && draft.Options.Count < Product.MaxOptions
-                && !HasOption(t.Name) && !HasDetail(t.Name))
-                draft.Options.Add(new OptionRow { Name = t.Name });
-            else if (t.Kind == AttributeKind.Detail && !HasDetail(t.Name) && !HasOption(t.Name))
-                draft.Details.Add(new ProductDetail { Name = t.Name });
-        }
-        Rebuild();
-    }
-
-    private bool HasOption(string name) => draft.Options.Any(o => string.Equals(o.Name.Trim(), name, StringComparison.OrdinalIgnoreCase));
-    private bool HasDetail(string name) => draft.Details.Any(d => string.Equals(d.Name.Trim(), name, StringComparison.OrdinalIgnoreCase));
-
-    private IEnumerable<string> TemplateValues(string? name, AttributeKind kind) =>
-        templates.FirstOrDefault(t => string.Equals(t.Name, name?.Trim(), StringComparison.OrdinalIgnoreCase))?.Values ?? [];
-
-    private IEnumerable<string> SuggestedOptionNames =>
-        templates.Where(t => t.Kind == AttributeKind.Option).Select(t => t.Name)
-            .Concat(CommonOptions)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Where(n => !HasOption(n) && !HasDetail(n))
-            .Where(_ => draft.Options.Count < Product.MaxOptions);
-
-    private IEnumerable<string> SuggestedDetailNames =>
-        templates.Where(t => t.Kind == AttributeKind.Detail).Select(t => t.Name)
-            .Concat(CommonDetails)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Where(n => !HasDetail(n) && !HasOption(n));
-
-    private static string ExampleValues(string? optionName) => optionName?.Trim().ToLowerInvariant() switch
-    {
-        "color" or "colour" => "Red, Blue",
-        "size" => "M, L, XL",
-        "length" => "5.5 yd, 6 yd",
-        "weight" => "500 g, 1 kg",
-        _ => "Option 1, Option 2",
-    };
-
-    private static string ExampleDetail(string? name) => name?.Trim().ToLowerInvariant() switch
-    {
-        "fabric" or "material" => "e.g. Half silk",
-        "length" => "e.g. 6 yards",
-        "weight" => "e.g. 500 g",
-        _ => "e.g. value",
-    };
-
-    // ---------- Options & variants ----------
-
-    private void AddOption(string name)
-    {
-        if (draft.Options.Count >= Product.MaxOptions) return;
-        draft.Options.Add(new OptionRow { Name = name });
-    }
-
-    private void RemoveOption(OptionRow option)
-    {
-        draft.Options.Remove(option);
-        Rebuild();
-    }
-
-    private void RenameOption(OptionRow option, string? name)
-    {
-        option.Name = name ?? "";
-        Rebuild();
-    }
-
-    private void SetOptionValues(OptionRow option, List<string> values)
-    {
-        option.Values = values;
-        Rebuild();
-    }
-
-    private void Rebuild()
-    {
-        var options = VariantMatrix.Normalize(draft.Options.Select(o => o.ToOption()));
-        RecountCombinations(options);
-        if (combinationCount <= Product.MaxVariants)
-            draft.Variants = VariantMatrix.Build(options, draft.Variants);
-    }
-
-    private void RecountCombinations(List<ProductOption>? options = null)
-    {
-        options ??= VariantMatrix.Normalize(draft.Options.Select(o => o.ToOption()));
-        combinationCount = VariantMatrix.CountCombinations(options);
-    }
-
-    private void ApplyBulkPrice()
-    {
-        if (bulkPrice is null or < 0) return;
-        foreach (var v in draft.Variants) v.Price = bulkPrice;
-        Snackbar.Add($"Set ৳{bulkPrice:#,0.##} for all {draft.Variants.Count} variants", Severity.Info);
-    }
-
-    private void ClearPrices()
-    {
-        foreach (var v in draft.Variants) v.Price = null;
-    }
-
-    private void SetAllStock(bool inStock)
-    {
-        foreach (var v in draft.Variants) v.InStock = inStock;
-    }
-
-    // ---------- Details ----------
-
-    private void AddDetail(string name) => draft.Details.Add(new ProductDetail { Name = name });
-
-    // ---------- Preview & save ----------
-
-    private string PreviewText
-    {
-        get
-        {
-            var p = draft.ToProduct(Id ?? 0);
-            p.Options = VariantMatrix.Normalize(p.Options);
-            if (string.IsNullOrWhiteSpace(p.Name)) p.Name = "(product name)";
-            p.Details = p.Details.Where(d => !string.IsNullOrWhiteSpace(d.Name) && !string.IsNullOrWhiteSpace(d.Value)).ToList();
-            return ProductDescriber.Describe(p, catalog.Path(draft.CategoryId));
-        }
     }
 
     private async Task SaveAsync()
     {
         error = null;
-        if (!editContext.Validate())
-        {
-            error = "Please fix the highlighted fields.";
-            return;
-        }
-        if (combinationCount > Product.MaxVariants)
-        {
-            error = $"Too many combinations ({combinationCount}). Remove some option values first.";
-            return;
-        }
-
         saving = true;
         try
         {
-            var result = await Products.SaveAsync(draft.ToProduct(Id ?? 0));
+            var result = await Products.SaveAsync(Current);
             if (!result.Succeeded) { error = result.Error; return; }
 
-            Snackbar.Add($"{draft.Name.Trim()} saved", Severity.Success);
-            Nav.NavigateTo(draft.CategoryId is int c ? $"products?category={c}" : "products");
+            Snackbar.Add($"{root.Name.Trim()} saved", Severity.Success);
+            Nav.NavigateTo("products");
         }
         finally
         {
             saving = false;
         }
-    }
-
-    // ---------- Form model ----------
-
-    private sealed class OptionRow
-    {
-        public string Name { get; set; } = "";
-        public List<string> Values { get; set; } = [];
-        public ProductOption ToOption() => new() { Name = Name, Values = Values };
-    }
-
-    private sealed class Draft
-    {
-        [Required(ErrorMessage = "Product name is required")]
-        [StringLength(200, ErrorMessage = "Name can't be longer than 200 characters")]
-        public string Name { get; set; } = "";
-
-        [Range(typeof(decimal), "0", "10000000", ErrorMessage = "Price must be 0 or more")]
-        public decimal Price { get; set; }
-
-        public int? CategoryId { get; set; }
-        public StockStatus StockStatus { get; set; } = StockStatus.InStock;
-        public bool IsActive { get; set; } = true;
-        public List<string> Aliases { get; set; } = [];
-
-        [StringLength(2000, ErrorMessage = "Description can't be longer than 2000 characters")]
-        public string? Description { get; set; }
-
-        public List<OptionRow> Options { get; set; } = [];
-        public List<ProductVariant> Variants { get; set; } = [];
-        public List<ProductDetail> Details { get; set; } = [];
-
-        public static Draft From(Product p) => new()
-        {
-            Name = p.Name,
-            Price = p.Price,
-            CategoryId = p.CategoryId,
-            StockStatus = p.StockStatus,
-            IsActive = p.IsActive,
-            Aliases = [.. p.Aliases],
-            Description = p.Description,
-            Options = p.Options.Select(o => new OptionRow { Name = o.Name, Values = [.. o.Values] }).ToList(),
-            Variants = p.Variants.Select(v => new ProductVariant
-            {
-                Name = v.Name, Price = v.Price, InStock = v.InStock, Sku = v.Sku,
-                Selections = v.Selections.Select(s => new VariantSelection { Option = s.Option, Value = s.Value }).ToList(),
-            }).ToList(),
-            Details = p.Details.Select(d => new ProductDetail { Name = d.Name, Value = d.Value }).ToList(),
-        };
-
-        public Product ToProduct(int id) => new()
-        {
-            Id = id,
-            Name = Name,
-            Price = Price,
-            CategoryId = CategoryId,
-            StockStatus = StockStatus,
-            IsActive = IsActive,
-            Aliases = [.. Aliases],
-            Description = Description,
-            Options = Options.Select(o => o.ToOption()).ToList(),
-            Variants = Variants,
-            Details = Details,
-        };
     }
 }

@@ -97,26 +97,6 @@ public class CategoryServiceTests
     }
 
     [Fact]
-    public async Task Quick_variant_price_update_changes_only_price_and_stock()
-    {
-        await using var sp = TestHost.Create(Guid.NewGuid().ToString(), TenantA);
-        var products = sp.GetRequiredService<ProductService>();
-        var input = new Product { Name = "Party Silk Saree", Price = 5000, Options = [new() { Name = "Color", Values = ["Red", "Blue"] }] };
-        var id = (await products.SaveAsync(input)).Id!.Value;
-
-        var result = await products.UpdateVariantPricesAsync(id,
-            [new() { Name = "Blue", Price = 5200, InStock = true }, new() { Name = "red", Price = null, InStock = false }]);
-
-        Assert.True(result.Succeeded, result.Error);
-        var p = (await products.GetAsync(id))!;
-        Assert.Equal(5200, p.PriceFor("Blue"));
-        Assert.Equal(5000, p.PriceFor("Red"));
-        Assert.False(p.Variants.Single(v => v.Name == "Red").InStock);
-        Assert.Equal("Color", p.Variants[0].Selections.Single().Option);
-        Assert.False((await products.UpdateVariantPricesAsync(id, [new() { Name = "Blue", Price = -1 }])).Succeeded);
-    }
-
-    [Fact]
     public async Task Categories_are_per_shop()
     {
         var db = Guid.NewGuid().ToString();
