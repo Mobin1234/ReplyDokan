@@ -12,7 +12,7 @@ public sealed record ProductImportRow(
     int Line,
     string Name,
     List<string> Aliases,
-    decimal Price,
+    decimal? Price,
     string? ChildLevel,
     List<ProductNode> Children,
     List<ProductDetail> Details,
@@ -46,7 +46,7 @@ public sealed record ImportOutcome(int Created, int Updated);
 /// Ek naame product age theke thakle update hoy.
 ///
 /// Column (header lagbe, case ignore):
-///   name*, price*, aliases, colors ("Red | Blue"), sizes ("M | L | XL:950"),
+///   name*, price (optional), aliases, colors ("Red | Blue"), sizes ("M | L | XL:950"),
 ///   details ("Fabric: Silk | Length: 6 yards"), stock, description, active
 /// colors + sizes duitai thakle: Color › Size (prottek color-er niche shob size).
 /// Aro gobhir level (Fabric › Style › Color...) product page-er builder-e banano jay.
@@ -56,7 +56,7 @@ public sealed class ProductCsvImporter(IAppDbContextFactory dbFactory, TimeProvi
     public const int MaxRows = 2000;
     public const long MaxFileBytes = 1024 * 1024; // 1 MB
 
-    private static readonly string[] Required = ["name", "price"];
+    private static readonly string[] Required = ["name"];
 
     public ImportPreview Parse(Stream stream)
     {
@@ -79,7 +79,7 @@ public sealed class ProductCsvImporter(IAppDbContextFactory dbFactory, TimeProvi
             headerIndex.TryAdd(csv.Current.Fields[i].Trim(), i);
 
         foreach (var r in Required.Where(r => !headerIndex.ContainsKey(r)))
-            errors.Add(new ImportError(csv.Current.Line, $"Missing '{r}' column. Required columns: name, price."));
+            errors.Add(new ImportError(csv.Current.Line, $"Missing '{r}' column. Required column: name."));
         if (errors.Count > 0) return new ImportPreview(rows, errors);
 
         var seenNames = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -105,9 +105,14 @@ public sealed class ProductCsvImporter(IAppDbContextFactory dbFactory, TimeProvi
             else if (seenNames.TryGetValue(name, out var firstLine)) rowErrors.Add($"'{name}' also appears on line {firstLine}");
             else seenNames[name] = line;
 
+            // Dam optional: khali = dam nai
             var priceText = Get("price");
-            if (!ProductText.TryParsePrice(priceText, out var price))
-                rowErrors.Add($"price '{priceText}' is not a valid number");
+            decimal? price = null;
+            if (!string.IsNullOrWhiteSpace(priceText))
+            {
+                if (ProductText.TryParsePrice(priceText, out var parsed)) price = parsed;
+                else rowErrors.Add($"price '{priceText}' is not a valid number");
+            }
 
             var sizes = ProductText.ParseVariants(Get("sizes"), out var sizeErrors);
             rowErrors.AddRange(sizeErrors);

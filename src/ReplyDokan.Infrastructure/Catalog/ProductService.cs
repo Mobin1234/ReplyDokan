@@ -145,17 +145,8 @@ public static class ProductRules
         ProductTree.Normalize(input.Children);
         if (input.Children.Count == 0) input.ChildLevel = null;
         var treeError = ProductTree.Validate(input);
-        if (treeError is not null) return treeError;
-
-        // Prottek bikri-joggo item-er (nije ba upore) dam thakte hobe
-        var noPrice = ProductTree.Sellable(input).FirstOrDefault(i => i.Price is null);
-        if (noPrice is not null)
-        {
-            return noPrice.Path.Count == 1
-                ? "Set a price for the product."
-                : $"Set a price for '{string.Join(" › ", noPrice.Path.Select(s => s.Node.Name))}' or one of the levels above it.";
-        }
-        return null;
+        // Dam (ar attribute) je kono level-e optional — seller chaile dibe, na dile AI "price not listed" bolbe.
+        return treeError;
     }
 
     /// <summary>Validate-er por call korun. Product row-er field copy kore (tree ProductTreeWriter likhe).</summary>

@@ -77,10 +77,25 @@ public class ProductCsvImporterTests
     public void Missing_required_column_is_reported()
     {
         using var sp = TestHost.Create(Guid.NewGuid().ToString(), TenantA);
-        var preview = sp.GetRequiredService<ProductCsvImporter>().Parse(Csv("name,aliases\nKurti,kurti\n"));
+        var preview = sp.GetRequiredService<ProductCsvImporter>().Parse(Csv("price,aliases\n500,kurti\n"));
 
         Assert.Single(preview.Errors);
-        Assert.Contains("Missing 'price' column", preview.Errors[0].Message);
+        Assert.Contains("Missing 'name' column", preview.Errors[0].Message);
+    }
+
+    [Fact]
+    public void Price_column_and_values_are_optional()
+    {
+        using var sp = TestHost.Create(Guid.NewGuid().ToString(), TenantA);
+        var importer = sp.GetRequiredService<ProductCsvImporter>();
+
+        var noColumn = importer.Parse(Csv("name,aliases\nKurti,kurti\n"));
+        Assert.True(noColumn.CanImport);
+        Assert.Null(noColumn.Rows[0].Price);
+
+        var emptyValue = importer.Parse(Csv("name,price\nKurti,\nSaree,500\n"));
+        Assert.True(emptyValue.CanImport);
+        Assert.Equal([null, 500m], emptyValue.Rows.Select(r => r.Price));
     }
 
     [Fact]

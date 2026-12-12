@@ -19,10 +19,10 @@ public static class ProductDescriber
         if (!string.IsNullOrWhiteSpace(categoryPath)) sb.Append($" ({categoryPath})");
         if (items.Count == 1 && items[0].Path.Count == 1)
         {
-            sb.Append(items[0].Price is decimal single ? $" — {ProductTree.Money(single)}" : " — price not set");
+            sb.Append(items[0].Price is decimal single ? $" — {ProductTree.Money(single)}" : " — price not listed");
             if (p.StockQty is int rootQty) sb.Append($" ({rootQty} in stock)");
         }
-        else
+        else if (ProductTree.PriceRange(p).Min is not null)
             sb.Append($" — {ProductTree.FormatPriceRange(p)}");
         if (!p.IsActive) sb.Append(" [inactive: do not offer]");
         sb.AppendLine();
@@ -40,7 +40,7 @@ public static class ProductDescriber
             foreach (var item in items.Take(MaxItemsListed))
             {
                 sb.Append("- ").Append(item.Choices).Append(" — ");
-                sb.Append(item.Price is decimal price ? ProductTree.Money(price) : "price not set");
+                sb.Append(item.Price is decimal price ? ProductTree.Money(price) : "price not listed");
                 if (!item.InStock) sb.Append(" (out of stock)");
                 else if (item.StockQty is int qty) sb.Append($" ({qty} in stock)");
                 // Root-er upore jog hoyeche emon attribute (level-e deya)

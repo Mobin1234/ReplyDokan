@@ -100,7 +100,6 @@
         </div>
         <div class="rd-stats rd-stats--inline">
             <div><span>@sellable.Count</span>@(sellable.Count == 1 ? "item" : "items")</div>
-            <div><span>@sellable.Count(s => s.Price is null)</span>no price</div>
             <div><span>@sellable.Count(s => !s.InStock)</span>out of stock</div>
         </div>
     </div>

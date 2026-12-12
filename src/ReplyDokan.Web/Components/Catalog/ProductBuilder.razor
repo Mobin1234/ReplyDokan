@@ -36,7 +36,7 @@
                                    OnClick="() => AddLevel(col.Parent!)">
                             Add @(string.IsNullOrWhiteSpace(newLevelName) ? "level" : newLevelName.Trim()) under @Display(col.Parent!.Name)
                         </MudButton>
-                        <p class="pb__hint">No? Then <b>@Display(col.Parent!.Name)</b> is sold as it is — just set its price below.</p>
+                        <p class="pb__hint">No? Then <b>@Display(col.Parent!.Name)</b> is sold as it is. Price and details below are optional.</p>
                         @if (selected.Count > ProductTree.MaxDepth)
                         {
                             <p class="pb__hint pb__err">Maximum depth reached (@ProductTree.MaxDepth levels).</p>
@@ -75,10 +75,6 @@
                             else if (item.Children.Count == 0 && info.Price is decimal inh)
                             {
                                 <span class="pb__price pb__price--inh" title="Inherited from a level above">@ProductTree.Money(inh)</span>
-                            }
-                            else if (item.Children.Count == 0)
-                            {
-                                <span class="pb__price pb__price--none">No price</span>
                             }
                             @if (!info.InStock)
                             {
@@ -226,7 +222,7 @@
             }
             else if (nodeInfo.Price is null)
             {
-                <span class="pb__err">Customers can buy <b>@Display(node.Name)</b>, but it has no price yet.</span>
+                <span>No price set for <b>@Display(node.Name)</b> — that's fine. The AI will tell customers the price isn't listed.</span>
             }
             else
             {
@@ -316,7 +312,7 @@
         if (node.Price is not null)
             return node.Children.Count > 0 ? $"Used by every {node.ChildLevel} below unless it has its own price." : "";
         if (above is not null) return $"Empty: uses {ProductTree.Money(above.Node.Price!.Value)} from {Display(above.Node.Name)}.";
-        return node.Children.Count > 0 ? $"Optional — you can set prices on each {node.ChildLevel} instead." : "Set a price so customers can order it.";
+        return node.Children.Count > 0 ? $"Optional — you can set prices on each {node.ChildLevel} instead." : "Optional.";
     }
 
     private List<ProductNode> Siblings(ProductNode node)

@@ -15,12 +15,12 @@
 <MudPaper Outlined="true" Class="pa-4 mb-4">
     <MudText Typo="Typo.h6" Class="mb-1">1. Prepare your file</MudText>
     <MudText Typo="Typo.body2" Class="mb-2">
-        Use these columns in Excel or Google Sheets. <b>name</b> and <b>price</b> are required; the rest are optional:
+        Use these columns in Excel or Google Sheets. Only <b>name</b> is required; everything else, including price, is optional:
     </MudText>
     <MudSimpleTable Dense="true" Outlined="true" Class="mb-3">
         <tbody>
             <tr><td><code>name</code></td><td>Product name (must be unique)</td></tr>
-            <tr><td><code>price</code></td><td>850, ৳1,250 or ৮৫০ — all work</td></tr>
+            <tr><td><code>price</code></td><td>Optional. 850, ৳1,250 or ৮৫০ — all work</td></tr>
             <tr><td><code>aliases</code></td><td><code>kurti | কুর্তি | long kurti</code></td></tr>
             <tr><td><code>colors</code></td><td><code>Red | Blue | Green</code> (a Color level)</td></tr>
             <tr><td><code>sizes</code></td><td><code>M | L | XL:950</code> (a Size level; XL costs 950 — under each color if colors are given)</td></tr>
@@ -88,7 +88,7 @@
                         <tr>
                             <td>@r.Line</td>
                             <td><b>@r.Name</b>@if (r.Aliases.Count > 0) {<br /><span class="mud-text-secondary">@string.Join(", ", r.Aliases)</span>}</td>
-                            <td>৳@r.Price.ToString("#,0.##")</td>
+                            <td>@(r.Price is decimal price ? ProductTree.Money(price) : "—")</td>
                             <td>@r.Structure</td>
                             <td>@string.Join("; ", r.Details.Select(d => $"{d.Name}: {d.Value}"))</td>
                             <td><StockChip Status="r.StockStatus" /></td>

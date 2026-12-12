@@ -76,7 +76,6 @@ public class ProductTreeTests
     [Theory]
     [InlineData("missing-level", "Give the level under 'Silk' a name")]
     [InlineData("duplicate", "appears twice under 'Party'")]
-    [InlineData("no-price", "Set a price for 'Saree › Silk › Slim'")]
     [InlineData("empty-name", "Every Style under 'Silk' needs a name")]
     public void Validation_explains_what_is_wrong(string kind, string expected)
     {
@@ -85,11 +84,21 @@ public class ProductTreeTests
         {
             case "missing-level": p.Children[0].ChildLevel = " "; break;
             case "duplicate": p.Children[0].Children[0].Children.Add(N("red", 1)); break;
-            case "no-price": p.Price = null; break;
             case "empty-name": p.Children[0].Children.Add(N("  ")); break;
         }
 
         Assert.Contains(expected, ProductRulesValidate(p));
+    }
+
+    [Fact]
+    public void Price_is_optional_at_every_level()
+    {
+        var p = Saree();
+        p.Price = null; // Slim-er upore kothao dam nai
+        Assert.Null(ProductRulesValidate(p));
+        Assert.Null(ProductTree.Sellable(p).Single(i => i.Name == "Silk / Slim").Price);
+        Assert.Contains("Slim — price not listed", ProductDescriber.Describe(p));
+        Assert.Null(ProductRulesValidate(new Product { Name = "Saree" }));
     }
 
     [Fact]

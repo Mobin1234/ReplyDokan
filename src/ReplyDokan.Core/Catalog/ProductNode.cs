@@ -195,7 +195,7 @@ public static class ProductTree
     public static string FormatPriceRange(Product p)
     {
         var (min, max) = PriceRange(p);
-        if (min is null) return "No price";
+        if (min is null) return "—";
         return min == max ? Money(min.Value) : $"{Money(min.Value)} – {Money(max!.Value)}";
     }
 

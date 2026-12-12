@@ -119,7 +119,7 @@ Saree › Fabric: Silk › Style: Party › Color: Red ৳5,000        ← jotod
 - Purono JSON column (`Children`, `Details`, `Price`, `ChildLevel`, `Options`, `Variants`) DB-te ache (`Legacy*` property);
   app start-e `ProductTreeBackfill` ekbar row-e niye ase ar column khali kore.
 - Dam o attribute **upore theke niche inherit** hoy; niche dile override. Out of stock niche-r shob-e jay.
-- Bikri-joggo item = shesh level (child nai). Protteker (nije ba upore) dam lagbe — save-e check.
+- Bikri-joggo item = shesh level (child nai). Dam ar attribute **je kono level-e, kintu kothao mandatory na** — dam na thakle AI bole "price not listed". CSV-eo shudhu `name` lagbe.
 - Editor (`/products/new`): **step column** builder — ① Product → ② Fabric → ③ Style → ④ Color (bam theke dane, step number + level naam).
   Item click korle pashe tar niche-r level; na thakle "Add a level under …". Niche selected item-er dam/stock/attribute,
   "Copy to all …" (ek list shob sibling-e). Shesh-e "How the AI sees it" (`ProductDescriber`, Phase 6-e AI prompt).

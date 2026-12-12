@@ -111,20 +111,23 @@ public class ProductServiceTests
     }
 
     [Fact]
-    public async Task Rejects_items_without_any_price()
+    public async Task Saves_items_without_any_price()
     {
         await using var sp = TestHost.Create(Guid.NewGuid().ToString(), TenantA);
         var svc = sp.GetRequiredService<ProductService>();
 
-        var noPrice = await svc.SaveAsync(new Product { Name = "Saree" });
-        Assert.Contains("Set a price for the product", noPrice.Error);
+        Assert.True((await svc.SaveAsync(new Product { Name = "Saree" })).Succeeded);
 
-        var leafWithout = await svc.SaveAsync(new Product
+        var r = await svc.SaveAsync(new Product
         {
             Name = "Panjabi", ChildLevel = "Size", Children = [new() { Name = "M", Price = 1350 }, new() { Name = "XL" }],
         });
-        Assert.Contains("'Panjabi › XL'", leafWithout.Error);
+        Assert.True(r.Succeeded, r.Error);
+        var p = (await svc.GetAsync(r.Id!.Value))!;
+        Assert.Null(p.PriceFor("XL"));
+        Assert.Equal(1350, p.PriceFor("M"));
     }
+
     [Fact]
     public async Task Other_tenant_cannot_read_or_delete()
     {
