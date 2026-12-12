@@ -21,8 +21,11 @@
         <tbody>
             <tr><td><code>name</code></td><td>Product name (must be unique)</td></tr>
             <tr><td><code>price</code></td><td>850, ৳1,250 or ৮৫০ — all work</td></tr>
+            <tr><td><code>category</code></td><td><code>Saree > Jamdani</code> (created if it doesn't exist)</td></tr>
             <tr><td><code>aliases</code></td><td><code>kurti | কুর্তি | long kurti</code></td></tr>
-            <tr><td><code>sizes</code></td><td><code>M | L | XL:950</code> (XL costs 950)</td></tr>
+            <tr><td><code>colors</code></td><td><code>Red | Blue | Green</code> (Color option)</td></tr>
+            <tr><td><code>sizes</code></td><td><code>M | L | XL:950</code> (Size option; XL costs 950)</td></tr>
+            <tr><td><code>details</code></td><td><code>Fabric: Half silk | Length: 6 yards</code></td></tr>
             <tr><td><code>stock</code></td><td><code>in_stock</code>, <code>low</code>, <code>out</code></td></tr>
             <tr><td><code>description</code>, <code>active</code></td><td>Description; active = yes / no</td></tr>
         </tbody>
@@ -78,16 +81,17 @@
         @if (preview.Rows.Count > 0)
         {
             <MudSimpleTable Dense="true" Outlined="true" Hover="true" Class="mb-3" Style="max-height:420px; overflow:auto">
-                <thead><tr><th>Line</th><th>Name</th><th>Price</th><th>Aliases</th><th>Sizes</th><th>Stock</th><th>Active</th></tr></thead>
+                <thead><tr><th>Line</th><th>Name</th><th>Category</th><th>Price</th><th>Options</th><th>Details</th><th>Stock</th><th>Active</th></tr></thead>
                 <tbody>
                     @foreach (var r in preview.Rows)
                     {
                         <tr>
                             <td>@r.Line</td>
-                            <td><b>@r.Name</b></td>
+                            <td><b>@r.Name</b>@if (r.Aliases.Count > 0) {<br /><span class="mud-text-secondary">@string.Join(", ", r.Aliases)</span>}</td>
+                            <td>@r.CategoryDisplay</td>
                             <td>৳@r.Price.ToString("#,0.##")</td>
-                            <td>@string.Join(", ", r.Aliases)</td>
-                            <td>@ProductText.FormatVariants(r.Variants)</td>
+                            <td>@string.Join("; ", r.Options.Select(o => $"{o.Name}: {string.Join(", ", o.Values)}"))</td>
+                            <td>@string.Join("; ", r.Details.Select(d => $"{d.Name}: {d.Value}"))</td>
                             <td><StockChip Status="r.StockStatus" /></td>
                             <td>@(r.IsActive ? "Yes" : "No")</td>
                         </tr>
@@ -146,7 +150,8 @@
         try
         {
             var outcome = await Importer.ImportAsync(preview.Rows);
-            Snackbar.Add($"Import complete: {outcome.Created} added, {outcome.Updated} updated", Severity.Success);
+            var cats = outcome.CategoriesCreated > 0 ? $", {outcome.CategoriesCreated} new categories" : "";
+            Snackbar.Add($"Import complete: {outcome.Created} added, {outcome.Updated} updated{cats}", Severity.Success);
             Nav.NavigateTo("products");
         }
         catch (Exception ex)

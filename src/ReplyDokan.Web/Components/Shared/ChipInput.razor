@@ -1,0 +1,144 @@
+@* Tag/chip input: type + Enter (ba comma) = notun value. Backspace khali box-e = shesh ta muche.
+   Paste "Red, Blue, Green" = tin ta chip. Suggestion click = jog. *@
+
+<div class="rd-chips @(focused ? "rd-chips--focus" : "") @(Disabled ? "rd-chips--disabled" : "")" @onclick="FocusAsync">
+    @if (!string.IsNullOrEmpty(Label))
+    {
+        <span class="rd-chips__label">@Label</span>
+    }
+    <div class="rd-chips__box">
+        @foreach (var value in Values)
+        {
+            <span class="rd-chip">
+                <span class="rd-chip__text">@value</span>
+                @if (!Disabled)
+                {
+                    <button type="button" class="rd-chip__x" aria-label="Remove @value" @onclick="() => RemoveAsync(value)" @onclick:stopPropagation="true">×</button>
+                }
+            </span>
+        }
+        @* @bind:get/@bind:set: setter-e text bodlale Blazor browser-er box-o update kore
+           (shudhu value="@text" dile, ager render-er moto "" hole box-e purono lekha theke jay). *@
+        <input @ref="inputRef"
+               class="rd-chips__input"
+               @bind:get="text"
+               @bind:set="OnInput"
+               @bind:event="oninput"
+               @onkeydown="OnKeyDown"
+               @onfocus="() => focused = true"
+               @onblur="OnBlur"
+               placeholder="@(Values.Count == 0 ? Placeholder : "")"
+               disabled="@Disabled"
+               aria-label="@(Label ?? Placeholder)" />
+    </div>
+    @if (!string.IsNullOrEmpty(HelperText))
+    {
+        <span class="rd-chips__help">@HelperText</span>
+    }
+</div>
+
+@if (!Disabled && RemainingSuggestions.Count > 0)
+{
+    <div class="rd-suggest">
+        <span class="rd-suggest__label">@SuggestionsLabel</span>
+        @foreach (var s in RemainingSuggestions.Take(MaxSuggestions))
+        {
+            <button type="button" class="rd-suggest__chip" @onclick="() => AddAsync(s)">+ @s</button>
+        }
+        @if (RemainingSuggestions.Count > 1)
+        {
+            <button type="button" class="rd-suggest__all" @onclick="AddAllSuggestionsAsync">Add all</button>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public List<string> Values { get; set; } = [];
+    [Parameter] public EventCallback<List<string>> ValuesChanged { get; set; }
+    [Parameter] public string? Label { get; set; }
+    [Parameter] public string Placeholder { get; set; } = "Type and press Enter";
+    [Parameter] public string? HelperText { get; set; }
+    [Parameter] public IEnumerable<string>? Suggestions { get; set; }
+    [Parameter] public string SuggestionsLabel { get; set; } = "Suggestions:";
+    [Parameter] public int MaxSuggestions { get; set; } = 12;
+    [Parameter] public int MaxLength { get; set; } = 50;
+    [Parameter] public bool Disabled { get; set; }
+
+    private ElementReference inputRef;
+    private string text = "";
+    private bool focused;
+
+    private List<string> RemainingSuggestions =>
+        (Suggestions ?? []).Where(s => !Values.Contains(s, StringComparer.OrdinalIgnoreCase)).ToList();
+
+    private async Task FocusAsync()
+    {
+        if (!Disabled) await inputRef.FocusAsync();
+    }
+
+    private async Task OnInput(string? value)
+    {
+        text = value ?? "";
+        // Comma ba paste kora list: comma-r age porjonto shob chip kore dao
+        if (text.Contains(',') || text.Contains('\n'))
+        {
+            var parts = text.Split([',', '\n']);
+            text = parts[^1].TrimStart();
+            await AddManyAsync(parts[..^1]);
+        }
+    }
+
+    private async Task OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key is "Enter" or "Tab" && !string.IsNullOrWhiteSpace(text))
+        {
+            var value = text;
+            text = "";
+            await AddAsync(value);
+        }
+        else if (e.Key == "Backspace" && text.Length == 0 && Values.Count > 0)
+        {
+            await RemoveAsync(Values[^1]);
+        }
+    }
+
+    private async Task OnBlur()
+    {
+        focused = false;
+        // Type kore baire click korle-o value harabe na
+        if (!string.IsNullOrWhiteSpace(text))
+        {
+            var value = text;
+            text = "";
+            await AddAsync(value);
+        }
+    }
+
+    private Task AddAsync(string value) => AddManyAsync([value]);
+
+    private Task AddAllSuggestionsAsync() => AddManyAsync(RemainingSuggestions);
+
+    private async Task AddManyAsync(IEnumerable<string> raw)
+    {
+        var next = new List<string>(Values);
+        foreach (var r in raw)
+        {
+            var v = r.Trim();
+            if (v.Length == 0) continue;
+            if (v.Length > MaxLength) v = v[..MaxLength];
+            if (!next.Contains(v, StringComparer.OrdinalIgnoreCase)) next.Add(v);
+        }
+        if (next.Count != Values.Count)
+        {
+            Values = next;
+            await ValuesChanged.InvokeAsync(next);
+        }
+    }
+
+    private async Task RemoveAsync(string value)
+    {
+        var next = Values.Where(v => v != value).ToList();
+        Values = next;
+        await ValuesChanged.InvokeAsync(next);
+    }
+}

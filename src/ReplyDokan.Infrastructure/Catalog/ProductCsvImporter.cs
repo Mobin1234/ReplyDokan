@@ -11,26 +11,34 @@ public sealed record ImportError(int Line, string Message);
 public sealed record ProductImportRow(
     int Line,
     string Name,
+    IReadOnlyList<string> CategoryPath,
     List<string> Aliases,
     decimal Price,
+    List<ProductOption> Options,
     List<ProductVariant> Variants,
+    List<ProductDetail> Details,
     StockStatus StockStatus,
     string? Description,
-    bool IsActive);
+    bool IsActive)
+{
+    public string CategoryDisplay => string.Join(" › ", CategoryPath);
+}
 
 public sealed record ImportPreview(List<ProductImportRow> Rows, List<ImportError> Errors)
 {
     public bool CanImport => Rows.Count > 0 && Errors.Count == 0;
 }
 
-public sealed record ImportOutcome(int Created, int Updated);
+public sealed record ImportOutcome(int Created, int Updated, int CategoriesCreated = 0);
 
 /// <summary>
 /// CSV theke product import. Duita dhap: <see cref="Parse"/> (validate + preview, DB-te kichu na),
-/// tarpor <see cref="ImportAsync"/> (shob ba kichui na — ek transaction/SaveChanges).
-/// Ek naame product age theke thakle update hoy.
+/// tarpor <see cref="ImportAsync"/> (shob ba kichui na — ek SaveChanges).
+/// Ek naame product age theke thakle update hoy. Category path na thakle banano hoy.
 ///
-/// Column (header lagbe, case ignore): name*, price*, aliases, sizes, stock, description, active
+/// Column (header lagbe, case ignore):
+///   name*, price*, category ("Saree > Jamdani"), aliases, sizes ("M | L | XL:950"),
+///   colors ("Red | Blue"), details ("Fabric: Silk | Length: 6 yards"), stock, description, active
 /// </summary>
 public sealed class ProductCsvImporter(IAppDbContextFactory dbFactory, TimeProvider clock)
 {
@@ -90,8 +98,20 @@ public sealed class ProductCsvImporter(IAppDbContextFactory dbFactory, TimeProvi
             if (!ProductText.TryParsePrice(priceText, out var price))
                 rowErrors.Add($"price '{priceText}' is not a valid number");
 
-            var variants = ProductText.ParseVariants(Get("sizes"), out var variantErrors);
-            rowErrors.AddRange(variantErrors);
+            var categoryPath = CategoryService.SplitPath(Get("category"));
+            if (categoryPath.Count > Category.MaxDepth)
+                rowErrors.Add($"category has more than {Category.MaxDepth} levels");
+
+            // Options: sizes (dam override shoho) + colors
+            var options = new List<ProductOption>();
+            var sizeVariants = ProductText.ParseVariants(Get("sizes"), out var sizeErrors);
+            rowErrors.AddRange(sizeErrors);
+            var colors = ProductText.ParseList(Get("colors"));
+            if (colors.Count > 0) options.Add(new ProductOption { Name = "Color", Values = colors });
+            if (sizeVariants.Count > 0) options.Add(new ProductOption { Name = "Size", Values = sizeVariants.Select(v => v.Name).ToList() });
+
+            var details = ProductText.ParseDetails(Get("details"), out var detailErrors);
+            rowErrors.AddRange(detailErrors);
 
             var stockText = Get("stock");
             if (!ProductText.TryParseStock(stockText, out var stock))
@@ -104,14 +124,30 @@ public sealed class ProductCsvImporter(IAppDbContextFactory dbFactory, TimeProvi
             var description = Get("description")?.Trim();
             if (description?.Length > 2000) rowErrors.Add("description is longer than 2000 characters");
 
+            // Editor-er moto eki niyom (option shonkha, combination limit, detail duplicate...)
+            var candidate = new Product
+            {
+                Name = name, Price = price, Options = options, Details = details,
+            };
+            if (rowErrors.Count == 0 && ProductRules.Validate(candidate) is string ruleError)
+                rowErrors.Add(ruleError.TrimEnd('.'));
+
             if (rowErrors.Count > 0)
             {
                 errors.Add(new ImportError(line, string.Join("; ", rowErrors)));
                 continue;
             }
 
+            var normalizedOptions = VariantMatrix.Normalize(options);
+            var variants = VariantMatrix.Build(normalizedOptions, []);
+            // "XL:950" — je variant-e Size = XL, tar dam 950
+            foreach (var sv in sizeVariants.Where(s => s.Price is not null))
+                foreach (var v in variants.Where(v => v.Selections.Any(s => s.Option == "Size" && string.Equals(s.Value, sv.Name, StringComparison.OrdinalIgnoreCase))))
+                    v.Price = sv.Price;
+
             rows.Add(new ProductImportRow(
-                line, name, ProductText.ParseList(Get("aliases")), price, variants, stock,
+                line, name, categoryPath, ProductText.ParseList(Get("aliases")), price,
+                normalizedOptions, variants, details, stock,
                 string.IsNullOrWhiteSpace(description) ? null : description, isActive));
         }
 
@@ -121,12 +157,14 @@ public sealed class ProductCsvImporter(IAppDbContextFactory dbFactory, TimeProvi
         return new ImportPreview(rows, errors);
     }
 
-    /// <summary>Shob row ek SaveChanges-e: hoy shob import hobe, na hole kichui na.</summary>
+    /// <summary>Shob row (ar notun category) ek SaveChanges-e: hoy shob import hobe, na hole kichui na.</summary>
     public async Task<ImportOutcome> ImportAsync(IReadOnlyList<ProductImportRow> rows, CancellationToken ct = default)
     {
         await using var db = dbFactory.CreateDbContext();
         var existing = (await db.Products.ToListAsync(ct))
             .ToDictionary(p => p.Name, StringComparer.OrdinalIgnoreCase);
+        var categories = await db.Categories.ToListAsync(ct);
+        var categoriesBefore = categories.Count;
 
         var now = clock.GetUtcNow();
         int created = 0, updated = 0;
@@ -148,14 +186,24 @@ public sealed class ProductCsvImporter(IAppDbContextFactory dbFactory, TimeProvi
             p.Name = row.Name;
             p.Aliases = row.Aliases;
             p.Price = row.Price;
+            p.Options = row.Options;
             p.Variants = row.Variants;
+            p.Details = row.Details;
             p.StockStatus = row.StockStatus;
             p.Description = row.Description;
             p.IsActive = row.IsActive;
             p.UpdatedAt = now;
+
+            // category column khali hole ager category thakbe
+            if (row.CategoryPath.Count > 0)
+            {
+                var category = CategoryService.FindOrCreatePath(db, categories, row.CategoryPath, now);
+                p.Category = category;
+                p.CategoryId = category?.Id is > 0 ? category.Id : null;
+            }
         }
 
         await db.SaveChangesAsync(ct);
-        return new ImportOutcome(created, updated);
+        return new ImportOutcome(created, updated, categories.Count - categoriesBefore);
     }
 }

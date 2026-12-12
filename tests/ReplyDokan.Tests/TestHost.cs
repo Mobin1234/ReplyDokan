@@ -20,6 +20,7 @@ public static class TestHost
         services.AddScoped<IAppDbContextFactory, AppDbContextFactory>();
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<ProductService>();
+        services.AddScoped<CategoryService>();
         services.AddScoped<ProductCsvImporter>();
         services.AddScoped<ShopSettingsService>();
         return services.BuildServiceProvider();

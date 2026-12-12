@@ -59,7 +59,8 @@ public class ProductServiceTests
 
         var edit = (await svc.GetAsync(id))!;
         edit.Price = 900;
-        edit.Variants = [new() { Name = "L", InStock = false }];
+        edit.Options = [new() { Name = "Size", Values = ["L"] }];
+        edit.Variants = [new() { Selections = [new() { Option = "Size", Value = "L" }], InStock = false }];
         Assert.True((await svc.SaveAsync(edit)).Succeeded);
 
         var reloaded = (await svc.GetAsync(id))!;
@@ -69,6 +70,67 @@ public class ProductServiceTests
 
         Assert.True(await svc.DeleteAsync(id));
         Assert.Null(await svc.GetAsync(id));
+    }
+
+    [Fact]
+    public async Task Saves_custom_options_details_and_category()
+    {
+        await using var sp = TestHost.Create(Guid.NewGuid().ToString(), TenantA);
+        var categories = sp.GetRequiredService<CategoryService>();
+        var svc = sp.GetRequiredService<ProductService>();
+        var saree = (await categories.SaveAsync(new Category { Name = "Saree" })).Id!.Value;
+
+        var input = new Product
+        {
+            Name = "Silk Saree", Price = 3200, CategoryId = saree,
+            Options = [new() { Name = "Color", Values = ["Red", "Blue"] }, new() { Name = "Length", Values = ["5.5 yd", "6 yd"] }],
+            Details = [new() { Name = "Fabric", Value = "Half silk" }, new() { Name = "", Value = "ignored" }],
+        };
+        input.Variants = VariantMatrix.Build(input.Options, []);
+        input.Variants.Single(v => v.Name == "Blue / 6 yd").Price = 3500;
+
+        var result = await svc.SaveAsync(input);
+        Assert.True(result.Succeeded, result.Error);
+
+        var saved = (await svc.GetAsync(result.Id!.Value))!;
+        Assert.Equal(saree, saved.CategoryId);
+        Assert.Equal(4, saved.Variants.Count);
+        Assert.Equal(3500, saved.PriceFor("Blue / 6 yd"));
+        Assert.Equal("Fabric", Assert.Single(saved.Details).Name);
+
+        // Search option value diye-o pay
+        Assert.Single(await svc.ListAsync("6 yd"));
+        Assert.Single(await svc.ListAsync(categoryIds: new HashSet<int> { saree }));
+    }
+
+    [Fact]
+    public async Task Rejects_too_many_combinations_and_option_detail_clash()
+    {
+        await using var sp = TestHost.Create(Guid.NewGuid().ToString(), TenantA);
+        var svc = sp.GetRequiredService<ProductService>();
+        var many = Enumerable.Range(1, 11).Select(i => i.ToString()).ToList();
+
+        var tooMany = await svc.SaveAsync(new Product
+        {
+            Name = "X", Price = 1,
+            Options = [new() { Name = "A", Values = many }, new() { Name = "B", Values = many }],
+        });
+        Assert.Contains("121 combinations", tooMany.Error);
+
+        var clash = await svc.SaveAsync(new Product
+        {
+            Name = "Y", Price = 1,
+            Options = [new() { Name = "Color", Values = ["Red"] }],
+            Details = [new() { Name = "color", Value = "Red" }],
+        });
+        Assert.Contains("both as an option and as a detail", clash.Error);
+
+        var fourOptions = await svc.SaveAsync(new Product
+        {
+            Name = "Z", Price = 1,
+            Options = [new() { Name = "A", Values = ["1"] }, new() { Name = "B", Values = ["1"] }, new() { Name = "C", Values = ["1"] }, new() { Name = "D", Values = ["1"] }],
+        });
+        Assert.Contains("at most 3 options", fourOptions.Error);
     }
 
     [Fact]

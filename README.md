@@ -94,6 +94,17 @@ Notun tenant-er data entity: `ITenantOwned` implement korlei query filter + `Ten
 | 2.3 | `ShopSettings` (`/settings`): delivery charge, payment info, FAQ, comment template `{name}` | ✅ save → reload |
 | 2.4 | `/products/import` CSV (preview → all-or-nothing import, naam diye update) | ✅ sample 20 product import |
 
+**Flexible attribute (Phase 2 improvement):**
+
+- **Category tree** (`/products/categories`): Saree › Jamdani … (max 4 level). Prottek category-te attribute template
+  (Option ba Detail + suggested value). Sub-category parent-er attribute inherit kore, nijer value jog korte pare.
+- **Product** (`/products/new`): category bachhle attribute pre-fill hoy.
+  - **Options** (customer bachhe: Color, Size — max 3) → shob combination = **variant** (alada dam, stock, SKU; max 100).
+  - **Details** (fixed: Fabric, Length).
+  - Dan pashe "How the AI sees this product" preview (`ProductDescriber`, Phase 6-e AI prompt-eo eta jabe).
+- Purono size-only data load-er shomoy nijei `Size` option-e upgrade hoy (`Product.UpgradeLegacyVariants`).
+- CSV-e notun column: `category` (`Saree > Jamdani`), `colors`, `details` (`Fabric: Silk | Length: 6 yards`).
+
 Sample CSV: `src/ReplyDokan.Web/wwwroot/samples/products-sample.csv` (app-e "Sample CSV download").
 DB access Blazor page theke `IAppDbContextFactory` diye (prottek operation-e notun DbContext).
 

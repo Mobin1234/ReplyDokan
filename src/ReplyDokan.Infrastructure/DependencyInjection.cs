@@ -27,6 +27,7 @@ public static class DependencyInjection
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<TenantRegistrationService>();
         services.AddScoped<ProductService>();
+        services.AddScoped<CategoryService>();
         services.AddScoped<ProductCsvImporter>();
         services.AddScoped<ShopSettingsService>();
 

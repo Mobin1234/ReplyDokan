@@ -44,6 +44,28 @@ public static class ProductText
         return result;
     }
 
+    /// <summary>
+    /// "Fabric: Silk | Length: 6 yards" -> [Fabric=Silk, Length=6 yards].
+    /// Separator shudhu | ba ; (value-r bhitore comma thakte pare).
+    /// </summary>
+    public static List<ProductDetail> ParseDetails(string? text, out List<string> errors)
+    {
+        errors = [];
+        var result = new List<ProductDetail>();
+        foreach (var part in (text ?? string.Empty).Split(['|', ';', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var pieces = part.Split(':', 2, StringSplitOptions.TrimEntries);
+            if (pieces.Length < 2 || pieces[0].Length == 0 || pieces[1].Length == 0)
+            {
+                errors.Add($"detail '{part}' should look like 'Name: Value'");
+                continue;
+            }
+            if (result.Any(d => string.Equals(d.Name, pieces[0], StringComparison.OrdinalIgnoreCase))) continue;
+            result.Add(new ProductDetail { Name = pieces[0], Value = pieces[1] });
+        }
+        return result;
+    }
+
     public static string FormatVariants(IEnumerable<ProductVariant> variants) =>
         string.Join(" | ", variants.Select(v => v.Price is decimal p ? $"{v.Name}:{p.ToString("0.##", CultureInfo.InvariantCulture)}" : v.Name));
 

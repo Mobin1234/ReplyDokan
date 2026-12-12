@@ -155,6 +155,50 @@ namespace ReplyDokan.Infrastructure.Persistence.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("ReplyDokan.Core.Catalog.Category", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int?>("ParentId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ParentId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "ParentId", "Name")
+                        .IsUnique()
+                        .HasFilter("[ParentId] IS NOT NULL");
+
+                    b.ToTable("Categories", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Categories_Attributes_IsJson", "[Attributes] IS NULL OR ISJSON([Attributes]) = 1");
+                        });
+                });
+
             modelBuilder.Entity("ReplyDokan.Core.Catalog.Product", b =>
                 {
                     b.Property<int>("Id")
@@ -166,6 +210,9 @@ namespace ReplyDokan.Infrastructure.Persistence.Migrations
                     b.PrimitiveCollection<string>("Aliases")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("CategoryId")
+                        .HasColumnType("int");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
@@ -199,6 +246,8 @@ namespace ReplyDokan.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CategoryId");
+
                     b.HasIndex("TenantId");
 
                     b.HasIndex("TenantId", "Name")
@@ -207,6 +256,10 @@ namespace ReplyDokan.Infrastructure.Persistence.Migrations
                     b.ToTable("Products", null, t =>
                         {
                             t.HasCheckConstraint("CK_Products_Aliases_IsJson", "ISJSON([Aliases]) = 1");
+
+                            t.HasCheckConstraint("CK_Products_Details_IsJson", "[Details] IS NULL OR ISJSON([Details]) = 1");
+
+                            t.HasCheckConstraint("CK_Products_Options_IsJson", "[Options] IS NULL OR ISJSON([Options]) = 1");
 
                             t.HasCheckConstraint("CK_Products_Price", "[Price] >= 0");
 
@@ -443,8 +496,107 @@ namespace ReplyDokan.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("ReplyDokan.Core.Catalog.Category", b =>
+                {
+                    b.HasOne("ReplyDokan.Core.Catalog.Category", "Parent")
+                        .WithMany()
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.OwnsMany("ReplyDokan.Core.Catalog.AttributeTemplate", "Attributes", b1 =>
+                        {
+                            b1.Property<int>("CategoryId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAddOrUpdate();
+
+                            b1.Property<string>("Kind")
+                                .IsRequired();
+
+                            b1.Property<string>("Name")
+                                .IsRequired()
+                                .HasMaxLength(50);
+
+                            b1.PrimitiveCollection<string>("Values")
+                                .IsRequired();
+
+                            b1.HasKey("CategoryId", "__synthesizedOrdinal");
+
+                            b1.ToTable("Categories");
+
+                            b1
+                                .ToJson("Attributes")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.WithOwner()
+                                .HasForeignKey("CategoryId");
+                        });
+
+                    b.Navigation("Attributes");
+
+                    b.Navigation("Parent");
+                });
+
             modelBuilder.Entity("ReplyDokan.Core.Catalog.Product", b =>
                 {
+                    b.HasOne("ReplyDokan.Core.Catalog.Category", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.OwnsMany("ReplyDokan.Core.Catalog.ProductDetail", "Details", b1 =>
+                        {
+                            b1.Property<int>("ProductId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAddOrUpdate();
+
+                            b1.Property<string>("Name")
+                                .IsRequired()
+                                .HasMaxLength(50);
+
+                            b1.Property<string>("Value")
+                                .IsRequired()
+                                .HasMaxLength(200);
+
+                            b1.HasKey("ProductId", "__synthesizedOrdinal");
+
+                            b1.ToTable("Products");
+
+                            b1
+                                .ToJson("Details")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ProductId");
+                        });
+
+                    b.OwnsMany("ReplyDokan.Core.Catalog.ProductOption", "Options", b1 =>
+                        {
+                            b1.Property<int>("ProductId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAddOrUpdate();
+
+                            b1.Property<string>("Name")
+                                .IsRequired()
+                                .HasMaxLength(50);
+
+                            b1.PrimitiveCollection<string>("Values")
+                                .IsRequired();
+
+                            b1.HasKey("ProductId", "__synthesizedOrdinal");
+
+                            b1.ToTable("Products");
+
+                            b1
+                                .ToJson("Options")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ProductId");
+                        });
+
                     b.OwnsMany("ReplyDokan.Core.Catalog.ProductVariant", "Variants", b1 =>
                         {
                             b1.Property<int>("ProductId");
@@ -456,10 +608,13 @@ namespace ReplyDokan.Infrastructure.Persistence.Migrations
 
                             b1.Property<string>("Name")
                                 .IsRequired()
-                                .HasMaxLength(50);
+                                .HasMaxLength(150);
 
                             b1.Property<decimal?>("Price")
                                 .HasPrecision(12, 2);
+
+                            b1.Property<string>("Sku")
+                                .HasMaxLength(50);
 
                             b1.HasKey("ProductId", "__synthesizedOrdinal");
 
@@ -471,7 +626,38 @@ namespace ReplyDokan.Infrastructure.Persistence.Migrations
 
                             b1.WithOwner()
                                 .HasForeignKey("ProductId");
+
+                            b1.OwnsMany("ReplyDokan.Core.Catalog.VariantSelection", "Selections", b2 =>
+                                {
+                                    b2.Property<int>("ProductVariantProductId");
+
+                                    b2.Property<int>("ProductVariant__synthesizedOrdinal");
+
+                                    b2.Property<int>("__synthesizedOrdinal")
+                                        .ValueGeneratedOnAddOrUpdate();
+
+                                    b2.Property<string>("Option")
+                                        .IsRequired();
+
+                                    b2.Property<string>("Value")
+                                        .IsRequired();
+
+                                    b2.HasKey("ProductVariantProductId", "ProductVariant__synthesizedOrdinal", "__synthesizedOrdinal");
+
+                                    b2.ToTable("Products");
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("ProductVariantProductId", "ProductVariant__synthesizedOrdinal");
+                                });
+
+                            b1.Navigation("Selections");
                         });
+
+                    b.Navigation("Category");
+
+                    b.Navigation("Details");
+
+                    b.Navigation("Options");
 
                     b.Navigation("Variants");
                 });

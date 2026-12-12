@@ -15,6 +15,8 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
             // JSON column: nvarchar(max) + ISJSON (SQL Server 2016+ compatible).
             t.HasCheckConstraint("CK_Products_Aliases_IsJson", "ISJSON([Aliases]) = 1");
             t.HasCheckConstraint("CK_Products_Variants_IsJson", "[Variants] IS NULL OR ISJSON([Variants]) = 1");
+            t.HasCheckConstraint("CK_Products_Options_IsJson", "[Options] IS NULL OR ISJSON([Options]) = 1");
+            t.HasCheckConstraint("CK_Products_Details_IsJson", "[Details] IS NULL OR ISJSON([Details]) = 1");
         });
 
         b.HasKey(x => x.Id);
@@ -26,16 +28,67 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
         // List<string> -> JSON array (EF primitive collection).
         b.Property(x => x.Aliases).IsRequired();
 
-        // List<ProductVariant> -> ekta JSON column.
+        // Category muche gele product thakbe, shudhu category khali hobe.
+        b.HasOne(x => x.Category)
+            .WithMany()
+            .HasForeignKey(x => x.CategoryId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        // Option (Color: [Red, Blue]) -> JSON column.
+        b.OwnsMany(x => x.Options, o =>
+        {
+            o.ToJson("Options");
+            o.Property(p => p.Name).HasMaxLength(50);
+        });
+
+        // Fixed detail (Fabric: Silk) -> JSON column.
+        b.OwnsMany(x => x.Details, d =>
+        {
+            d.ToJson("Details");
+            d.Property(p => p.Name).HasMaxLength(50);
+            d.Property(p => p.Value).HasMaxLength(200);
+        });
+
+        // Variant (Red / M, dam, stock) -> JSON column, bhitore selection list.
         b.OwnsMany(x => x.Variants, v =>
         {
             v.ToJson("Variants");
-            v.Property(p => p.Name).HasMaxLength(50);
+            v.Property(p => p.Name).HasMaxLength(150);
             v.Property(p => p.Price).HasPrecision(12, 2);
+            v.Property(p => p.Sku).HasMaxLength(50);
+            v.OwnsMany(p => p.Selections);
         });
 
         // Ek shop-e ek naame ekta product (CSV import update-o ei naam diye).
         b.HasIndex(x => new { x.TenantId, x.Name }).IsUnique();
+    }
+}
+
+public class CategoryConfiguration : IEntityTypeConfiguration<Category>
+{
+    public void Configure(EntityTypeBuilder<Category> b)
+    {
+        b.ToTable("Categories", t =>
+            t.HasCheckConstraint("CK_Categories_Attributes_IsJson", "[Attributes] IS NULL OR ISJSON([Attributes]) = 1"));
+
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Name).HasMaxLength(100).IsRequired();
+
+        // Sub-category thakle parent delete hobe na (service age check kore, DB-o atkay).
+        b.HasOne(x => x.Parent)
+            .WithMany()
+            .HasForeignKey(x => x.ParentId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        b.OwnsMany(x => x.Attributes, a =>
+        {
+            a.ToJson("Attributes");
+            a.Property(p => p.Name).HasMaxLength(50);
+            a.Property(p => p.Kind).HasConversion<string>();
+        });
+
+        // Ek parent-er niche ek naame ekta category.
+        b.HasIndex(x => new { x.TenantId, x.ParentId, x.Name }).IsUnique();
     }
 }
 

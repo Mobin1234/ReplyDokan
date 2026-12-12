@@ -4,26 +4,28 @@
 @using ReplyDokan.Infrastructure.Catalog
 
 @inject ProductService ProductSvc
+@inject CategoryService CategorySvc
 @inject ISnackbar Snackbar
 
 <PageTitle>Products · ReplyDokan</PageTitle>
 
-<MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-4" Wrap="Wrap.Wrap">
+<div class="rd-page-head">
     <div>
         <MudText Typo="Typo.h4">Products</MudText>
-        <MudText Typo="Typo.body2" Class="mud-text-secondary">The AI only quotes prices, sizes and stock from this list.</MudText>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">The AI only quotes prices, options and stock from this list.</MudText>
     </div>
-    <MudStack Row="true" Spacing="2">
+    <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap">
+        <MudButton Href="products/categories" Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.AccountTree">Categories</MudButton>
         <MudButton Href="products/import" Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.UploadFile">CSV import</MudButton>
         <MudButton Href="products/new" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">New product</MudButton>
     </MudStack>
-</MudStack>
+</div>
 
 @if (items is null)
 {
     <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
 }
-else if (items.Count == 0 && string.IsNullOrEmpty(search))
+else if (items.Count == 0 && string.IsNullOrEmpty(search) && categoryFilter is null)
 {
     <MudPaper Outlined="true" Class="pa-8 rd-empty">
         <MudIcon Icon="@Icons.Material.Outlined.Inventory2" Size="Size.Large" Color="Color.Primary" />
@@ -39,16 +41,26 @@ else
 {
     <MudTable T="Product" Items="items" Hover="true" Dense="true" Outlined="true" Elevation="0" Breakpoint="Breakpoint.Sm">
         <ToolBarContent>
-            <MudTextField T="string" Value="search" ValueChanged="OnSearch" Immediate="true" DebounceInterval="250"
-                          Placeholder="Search by name or alias (e.g. kurti, কুর্তি)" Adornment="Adornment.Start"
-                          AdornmentIcon="@Icons.Material.Filled.Search" Clearable="true" Class="mt-0" />
+            <div class="rd-toolbar">
+                <MudTextField T="string" Value="search" ValueChanged="OnSearch" Immediate="true" DebounceInterval="250"
+                              Placeholder="Search name, alias, color, fabric..." Adornment="Adornment.Start"
+                              AdornmentIcon="@Icons.Material.Filled.Search" Clearable="true" Class="mt-0 rd-toolbar__search" />
+                <MudSelect T="int?" Value="categoryFilter" ValueChanged="OnCategoryFilter" Placeholder="All categories" Clearable="true"
+                           Dense="true" Class="mt-0 rd-toolbar__cat">
+                    @foreach (var (c, depth) in catalog.Flat)
+                    {
+                        <MudSelectItem T="int?" Value="c.Id"><span style="padding-left:@(depth * 16)px">@(depth > 0 ? "↳ " : "")@c.Name</span></MudSelectItem>
+                    }
+                </MudSelect>
+            </div>
             <MudSpacer />
             <MudText Typo="Typo.body2" Class="mud-text-secondary">@items.Count @(items.Count == 1 ? "product" : "products")</MudText>
         </ToolBarContent>
         <HeaderContent>
             <MudTh>Name</MudTh>
+            <MudTh>Category</MudTh>
             <MudTh>Price</MudTh>
-            <MudTh>Size</MudTh>
+            <MudTh>Options</MudTh>
             <MudTh>Stock</MudTh>
             <MudTh>Active</MudTh>
             <MudTh Style="text-align:right"></MudTh>
@@ -61,22 +73,33 @@ else
                     <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">@string.Join(", ", context.Aliases)</MudText>
                 }
             </MudTd>
-            <MudTd DataLabel="Price">৳@context.Price.ToString("#,0.##")</MudTd>
-            <MudTd DataLabel="Size">
-                @if (context.Variants.Count == 0)
+            <MudTd DataLabel="Category">
+                @if (context.CategoryId is null)
                 {
                     <span class="mud-text-secondary">—</span>
                 }
                 else
                 {
-                    @foreach (var v in context.Variants)
-                    {
-                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
-                                 Color="@(v.InStock ? Color.Default : Color.Error)"
-                                 Class="@(v.InStock ? "" : "rd-strike")">
-                            @v.Name@(v.Price is decimal p ? $" ৳{p:#,0.##}" : "")
-                        </MudChip>
-                    }
+                    <span class="rd-path">@catalog.Path(context.CategoryId)</span>
+                }
+            </MudTd>
+            <MudTd DataLabel="Price">@PriceRange(context)</MudTd>
+            <MudTd DataLabel="Options">
+                @if (context.Options.Count == 0)
+                {
+                    <span class="mud-text-secondary">—</span>
+                }
+                else
+                {
+                    <div class="rd-optsum">
+                        @foreach (var o in context.Options)
+                        {
+                            <MudTooltip Text="@string.Join(", ", o.Values)">
+                                <span class="rd-optsum__chip">@o.Name <b>@o.Values.Count</b></span>
+                            </MudTooltip>
+                        }
+                    </div>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@VariantSummary(context)</MudText>
                 }
             </MudTd>
             <MudTd DataLabel="Stock"><StockChip Status="context.StockStatus" /></MudTd>
@@ -98,24 +121,50 @@ else
             </MudTd>
         </RowTemplate>
         <NoRecordsContent>
-            <MudText Class="pa-4">No products match "@search".</MudText>
+            <MudText Class="pa-4">No products match your search or filter.</MudText>
         </NoRecordsContent>
     </MudTable>
 }
 
 @code {
     private List<Product>? items;
+    private CategoryCatalog catalog = new([]);
     private string? search;
+    private int? categoryFilter;
     private int? confirmDeleteId;
 
-    protected override async Task OnInitializedAsync() => await LoadAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        catalog = await CategorySvc.GetCatalogAsync();
+        await LoadAsync();
+    }
 
-    private async Task LoadAsync() => items = await ProductSvc.ListAsync(search);
+    private async Task LoadAsync() =>
+        items = await ProductSvc.ListAsync(search, categoryFilter is int c ? catalog.WithDescendants(c) : null);
 
     private async Task OnSearch(string? value)
     {
         search = value;
         await LoadAsync();
+    }
+
+    private async Task OnCategoryFilter(int? value)
+    {
+        categoryFilter = value;
+        await LoadAsync();
+    }
+
+    private static string PriceRange(Product p)
+    {
+        var prices = p.Variants.Select(v => v.Price ?? p.Price).DefaultIfEmpty(p.Price).ToList();
+        var (min, max) = (prices.Min(), prices.Max());
+        return min == max ? $"৳{min:#,0.##}" : $"৳{min:#,0.##} – ৳{max:#,0.##}";
+    }
+
+    private static string VariantSummary(Product p)
+    {
+        var off = p.Variants.Count(v => !v.InStock);
+        return $"{p.Variants.Count} variants" + (off > 0 ? $" · {off} out of stock" : "");
     }
 
     private async Task ToggleActive(Product p, bool value)
