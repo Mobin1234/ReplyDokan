@@ -18,12 +18,14 @@ docker-compose.dev.yml        (Pore) SQL Server + Seq container
 
 ## Database siddhanto
 
-- **Local dev: `localhost` SQL Server (2022 Developer, default instance)** — connection string `user-secrets`-e (repo-te password na):
+- **Local dev: `localhost` SQL Server (2022 Developer, default instance), Windows login** — `appsettings.Development.json`-e,
+  password lage na. App ar `dotnet ef` (DesignTimeDbContextFactory) duitai ekoi DB use kore.
+  App start-e log-e dekhay: `Database: localhost / ReplyDokan` — onno DB dekhale niche-r override check korun.
+- Onno DB/login dorkar hole (shudhu ei machine-e, repo-te na) — eta upore-r default-ke override kore:
   ```
-  dotnet user-secrets --project src/ReplyDokan.Web set "ConnectionStrings:Default" "Server=localhost;Database=ReplyDokan;User Id=<login>;Password=<password>;TrustServerCertificate=True;MultipleActiveResultSets=true"
+  dotnet user-secrets --project src/ReplyDokan.Web set "ConnectionStrings:Default" "Server=...;Database=ReplyDokan;..."
   ```
-  `dotnet ef` command-o ei user-secret pore (DesignTimeDbContextFactory), tai migration ekoi DB-te jay.
-  user-secret na thakle fallback: LocalDB `(localdb)\MSSQLLocalDB` (`appsettings.Development.json`).
+  Terminal-e `ConnectionStrings__Default` environment variable thakle seta shobar upore jete; check: `echo $env:ConnectionStrings__Default`
 - Shob SQL **SQL Server 2016+ compatible** rakha hoy, jate LocalDB 2019, Express, Docker 2025, Azure SQL — shob jaygay chole.
 - JSON column: `nvarchar(max)` + `ISJSON(...) = 1` check constraint (native `json` type na, karon sheta shudhu 2025-e).
 

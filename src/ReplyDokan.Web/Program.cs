@@ -91,6 +91,10 @@ app.MapAccountEndpoints();
 
 app.Logger.LogInformation("ReplyDokan started in {Environment}", app.Environment.EnvironmentName);
 
+// Kon DB-te connect hocche (password chara) — bhul DB-te gele sathe sathe log-e dhora pore.
+var dbInfo = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(builder.Configuration.GetConnectionString("Default"));
+app.Logger.LogInformation("Database: {DataSource} / {Database}", dbInfo.DataSource, dbInfo.InitialCatalog);
+
 app.Run();
 
 // Integration test (WebApplicationFactory)-er jonno.

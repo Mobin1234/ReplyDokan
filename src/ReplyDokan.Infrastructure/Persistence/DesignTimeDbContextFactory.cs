@@ -10,14 +10,14 @@ namespace ReplyDokan.Infrastructure.Persistence;
 /// Connection string ager-porer kromey:
 ///   1. env var ConnectionStrings__Default
 ///   2. Web project-er user-secrets (app je DB use kore, migration-o shei DB-te jay)
-///   3. LocalDB default
+///   3. Local dev default: localhost SQL Server, Windows login (appsettings.Development.json-er moto)
 /// </summary>
 public class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<AppDbContext>
 {
     private const string WebUserSecretsId = "replydokan-web-dev";
 
     private const string LocalDev =
-        @"Server=(localdb)\MSSQLLocalDB;Database=ReplyDokan;Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True";
+        "Server=localhost;Database=ReplyDokan;Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True";
 
     public AppDbContext CreateDbContext(string[] args)
     {
