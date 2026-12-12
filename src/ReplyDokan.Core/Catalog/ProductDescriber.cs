@@ -18,7 +18,10 @@ public static class ProductDescriber
         sb.Append(string.IsNullOrWhiteSpace(p.Name) ? "(product name)" : p.Name.Trim());
         if (!string.IsNullOrWhiteSpace(categoryPath)) sb.Append($" ({categoryPath})");
         if (items.Count == 1 && items[0].Path.Count == 1)
+        {
             sb.Append(items[0].Price is decimal single ? $" — {ProductTree.Money(single)}" : " — price not set");
+            if (p.StockQty is int rootQty) sb.Append($" ({rootQty} in stock)");
+        }
         else
             sb.Append($" — {ProductTree.FormatPriceRange(p)}");
         if (!p.IsActive) sb.Append(" [inactive: do not offer]");
@@ -39,6 +42,7 @@ public static class ProductDescriber
                 sb.Append("- ").Append(item.Choices).Append(" — ");
                 sb.Append(item.Price is decimal price ? ProductTree.Money(price) : "price not set");
                 if (!item.InStock) sb.Append(" (out of stock)");
+                else if (item.StockQty is int qty) sb.Append($" ({qty} in stock)");
                 // Root-er upore jog hoyeche emon attribute (level-e deya)
                 var extra = item.Attributes.Where(a => !p.Details.Any(d =>
                     string.Equals(d.Name, a.Name, StringComparison.OrdinalIgnoreCase) && string.Equals(d.Value, a.Value, StringComparison.OrdinalIgnoreCase))).ToList();

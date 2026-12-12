@@ -18,9 +18,10 @@ public sealed class ProductService(IAppDbContextFactory dbFactory, TimeProvider 
     {
         await using var db = dbFactory.CreateDbContext();
         var products = await db.Products.AsNoTracking().OrderBy(p => p.Name).ToListAsync(ct);
-        products.ForEach(p => p.UpgradeToTree());
+        var nodes = await ProductTreeStore.LoadAsync(db, products.Select(p => p.Id).ToList(), track: false, ct);
+        foreach (var p in products) ProductTreeStore.Hydrate(p, nodes.GetValueOrDefault(p.Id));
 
-        // JSON column-er bhitore khujte memory-te filter (ek shop-e product kom, MVP-te jothesto).
+        // Memory-te filter (ek shop-e product kom, MVP-te jothesto). Boro hole NodeAttributes index diye SQL-e.
         if (!string.IsNullOrWhiteSpace(search))
         {
             var s = search.Trim();
@@ -37,6 +38,7 @@ public sealed class ProductService(IAppDbContextFactory dbFactory, TimeProvider 
 
     private static bool NodesMatch(IEnumerable<ProductNode> nodes, string s) =>
         nodes.Any(n => n.Name.Contains(s, StringComparison.OrdinalIgnoreCase)
+                       || (n.Sku?.Contains(s, StringComparison.OrdinalIgnoreCase) ?? false)
                        || n.Attributes.Any(a => a.Value.Contains(s, StringComparison.OrdinalIgnoreCase))
                        || NodesMatch(n.Children, s));
 
@@ -44,11 +46,16 @@ public sealed class ProductService(IAppDbContextFactory dbFactory, TimeProvider 
     {
         await using var db = dbFactory.CreateDbContext();
         var p = await db.Products.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id, ct);
-        p?.UpgradeToTree();
+        if (p is null) return null;
+        var nodes = await ProductTreeStore.LoadAsync(db, [p.Id], track: false, ct);
+        ProductTreeStore.Hydrate(p, nodes.GetValueOrDefault(p.Id));
         return p;
     }
 
-    /// <summary>Id 0 hole notun, na hole update. Naam, alias, attribute, tree normalize o validate kore.</summary>
+    /// <summary>
+    /// Id 0 hole notun, na hole update. Product row + puro tree (ProductNodes/NodeAttributes) ek transaction-e.
+    /// input.Version dile (editor khola obosthay) onno keu bodlale conflict ferot dey.
+    /// </summary>
     public async Task<SaveResult> SaveAsync(Product input, CancellationToken ct = default)
     {
         var error = ProductRules.Validate(input);
@@ -62,24 +69,35 @@ public sealed class ProductService(IAppDbContextFactory dbFactory, TimeProvider 
 
         Product entity;
         var now = clock.GetUtcNow();
+        List<CatalogNode> existing;
         if (input.Id == 0)
         {
             entity = new Product { CreatedAt = now };
             db.Products.Add(entity);
+            existing = [];
         }
         else
         {
             entity = await db.Products.FirstOrDefaultAsync(p => p.Id == input.Id, ct)
                 ?? throw new InvalidOperationException("Product not found.");
+            if (input.Version is { Length: > 0 })
+                db.Entry(entity).Property(p => p.Version).OriginalValue = input.Version;
+            existing = (await ProductTreeStore.LoadAsync(db, [entity.Id], track: true, ct)).GetValueOrDefault(entity.Id) ?? [];
         }
 
         ProductRules.CopyNormalized(input, entity);
         entity.UpdatedAt = now;
 
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await ProductTreeStore.SaveAsync(db, [new ProductTreeWriter(db, entity, input, existing, now)], ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return SaveResult.Fail("Someone else changed this product while you were editing. Reload the page and make your changes again.");
+        }
         return SaveResult.Ok(entity.Id);
     }
-
     public async Task SetActiveAsync(int id, bool isActive, CancellationToken ct = default)
     {
         await using var db = dbFactory.CreateDbContext();
@@ -95,6 +113,8 @@ public sealed class ProductService(IAppDbContextFactory dbFactory, TimeProvider 
         await using var db = dbFactory.CreateDbContext();
         var p = await db.Products.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (p is null) return false;
+        // SQL Server-e cascade-o muchto; track korle EF nijei (shob provider-e) node/attribute muche
+        await ProductTreeStore.LoadAsync(db, [id], track: true, ct);
         db.Products.Remove(p);
         await db.SaveChangesAsync(ct);
         return true;
@@ -113,6 +133,8 @@ public static class ProductRules
         if (name.Length == 0) return "Product name is required.";
         if (name.Length > 200) return "Product name can't be longer than 200 characters.";
         if (input.Price < 0) return "Price can't be negative.";
+        if (input.StockQty < 0) return "Stock quantity can't be negative.";
+        if (input.Sku?.Trim().Length > 50) return "SKU can't be longer than 50 characters.";
 
         input.Details = NormalizeAttributes(input.Details);
         if (input.Details.Any(d => d.Name.Length > 50 || d.Value.Length > 200))
@@ -136,24 +158,18 @@ public static class ProductRules
         return null;
     }
 
-    /// <summary>Validate-er por call korun. input theke entity-te porishkar value copy kore.</summary>
+    /// <summary>Validate-er por call korun. Product row-er field copy kore (tree ProductTreeWriter likhe).</summary>
     public static void CopyNormalized(Product input, Product entity)
     {
         entity.Name = input.Name.Trim();
         entity.CategoryId = input.CategoryId;
         entity.Aliases = input.Aliases.Select(a => a.Trim()).Where(a => a.Length > 0)
             .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        entity.Price = input.Price;
-        entity.Details = NormalizeAttributes(input.Details);
-        entity.ChildLevel = input.Children.Count == 0 ? null : input.ChildLevel?.Trim();
-        entity.Children = input.Children;
-        entity.Options = [];   // purono format ar rakhi na
-        entity.Variants = [];
         entity.StockStatus = input.StockStatus;
         entity.Description = string.IsNullOrWhiteSpace(input.Description) ? null : input.Description.Trim();
         entity.IsActive = input.IsActive;
+        entity.ClearLegacyColumns(); // data ekhon ProductNodes-e
     }
-
     private static List<ProductDetail> NormalizeAttributes(IEnumerable<ProductDetail>? attributes) =>
         (attributes ?? [])
             .Where(d => !string.IsNullOrWhiteSpace(d.Name) && !string.IsNullOrWhiteSpace(d.Value))

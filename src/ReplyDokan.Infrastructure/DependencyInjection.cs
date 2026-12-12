@@ -20,7 +20,9 @@ public static class DependencyInjection
             ?? throw new InvalidOperationException("ConnectionStrings:Default is not configured.");
 
         services.AddDbContext<AppDbContext>(o =>
-            o.UseSqlServer(connectionString, sql => sql.EnableRetryOnFailure()));
+            o.UseSqlServer(connectionString, sql => sql.EnableRetryOnFailure())
+                // Amra transaction puro rollback kori (savepoint lage na), tai MARS-er ei warning noise
+                .ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.SqlServerEventId.SavepointsDisabledBecauseOfMARS)));
 
         services.AddScoped<IAppDbContextFactory, AppDbContextFactory>();
 

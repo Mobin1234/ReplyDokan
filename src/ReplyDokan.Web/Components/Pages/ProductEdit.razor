@@ -125,6 +125,7 @@
     private string? description;
     private bool isActive = true;
     private StockStatus stockStatus = StockStatus.InStock;
+    private byte[]? version; // concurrency: onno keu bodlale save-e dhora pore
 
     private string? error;
     private bool loaded, notFound, saving;
@@ -134,8 +135,12 @@
     private Product Current => new()
     {
         Id = Id ?? 0,
+        RootNodeId = root.NodeId,
         Name = root.Name,
         Price = root.Price,
+        StockQty = root.StockQty,
+        Sku = root.Sku,
+        Version = version,
         Details = root.Attributes,
         ChildLevel = root.ChildLevel,
         Children = root.Children,
@@ -156,13 +161,14 @@
             if (p is null) { notFound = true; return; }
             root = new ProductNode
             {
-                Id = "root", Name = p.Name, Price = p.Price, Attributes = p.Details,
+                Id = "root", NodeId = p.RootNodeId, Name = p.Name, Price = p.Price, StockQty = p.StockQty, Sku = p.Sku, Attributes = p.Details,
                 ChildLevel = p.ChildLevel, Children = p.Children,
             };
             aliases = [.. p.Aliases];
             description = p.Description;
             isActive = p.IsActive;
             stockStatus = p.StockStatus;
+            version = p.Version;
         }
         loaded = true;
     }

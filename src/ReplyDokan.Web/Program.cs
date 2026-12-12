@@ -95,6 +95,20 @@ app.Logger.LogInformation("ReplyDokan started in {Environment}", app.Environment
 var dbInfo = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(builder.Configuration.GetConnectionString("Default"));
 app.Logger.LogInformation("Database: {DataSource} / {Database}", dbInfo.DataSource, dbInfo.InitialCatalog);
 
+// Ekbarer data migration: purono JSON product structure -> ProductNodes row (kaj na thakle kichu kore na).
+try
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await ReplyDokan.Infrastructure.Catalog.ProductTreeBackfill.RunAsync(
+        db, TimeProvider.System, app.Logger);
+}
+catch (Exception ex)
+{
+    // DB nai ba migration apply hoy ni: app chaluk, /health-e dhora porbe
+    app.Logger.LogError(ex, "Product tree backfill failed — run 'dotnet ef database update' and restart.");
+}
+
 app.Run();
 
 // Integration test (WebApplicationFactory)-er jonno.

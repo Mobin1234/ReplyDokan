@@ -9,8 +9,11 @@ namespace ReplyDokan.Core.Catalog;
 /// </summary>
 public class ProductNode
 {
-    /// <summary>UI-te select/edit-er jonno stable id (DB key na).</summary>
+    /// <summary>UI-te select/edit-er jonno stable key (DB key na).</summary>
     public string Id { get; set; } = NewId();
+
+    /// <summary>DB row id (<see cref="CatalogNode.Id"/>); 0 = notun, ekhono save hoy ni.</summary>
+    public long NodeId { get; set; }
 
     public string Name { get; set; } = string.Empty;
 
@@ -19,6 +22,15 @@ public class ProductNode
 
     /// <summary>False hole ei item ar tar niche shob out of stock.</summary>
     public bool InStock { get; set; } = true;
+
+    /// <summary>Koyta ache. Null = gona hoy na. 0 = shesh (out of stock).</summary>
+    public int? StockQty { get; set; }
+
+    /// <summary>Seller-er nijer code (optional).</summary>
+    public string? Sku { get; set; }
+
+    /// <summary>Available ar quantity (thakle) 0-er beshi.</summary>
+    public bool IsInStock => InStock && (StockQty is null || StockQty > 0);
 
     /// <summary>Ei level-er attribute (Fabric: Silk, Weight: 500 g). Child override korte pare.</summary>
     public List<ProductDetail> Attributes { get; set; } = [];
@@ -36,6 +48,8 @@ public class ProductNode
         Name = Name,
         Price = Price,
         InStock = InStock,
+        StockQty = StockQty,
+        // SKU copy kori na: protteker alada hoy
         ChildLevel = ChildLevel,
         Attributes = Attributes.Select(a => new ProductDetail { Name = a.Name, Value = a.Value }).ToList(),
         Children = Children.Select(c => c.DeepClone()).ToList(),
@@ -57,6 +71,9 @@ public sealed record SellableItem(
 
     /// <summary>"Fabric: Silk · Style: Party · Color: Red"</summary>
     public string Choices => string.Join(" · ", Path.Skip(1).Select(p => $"{p.Level}: {p.Node.Name}"));
+
+    /// <summary>Shesh level-er gona stock (null = gona hoy na).</summary>
+    public int? StockQty => Path[^1].Node.StockQty;
 }
 
 /// <summary>Product tree-r upor hisab: shob item, dam inherit, level-er naam, validation.</summary>
@@ -71,9 +88,12 @@ public static class ProductTree
     public static ProductNode RootOf(Product p) => new()
     {
         Id = "root",
+        NodeId = p.RootNodeId,
         Name = p.Name,
         Price = p.Price,
         InStock = p.StockStatus != StockStatus.OutOfStock,
+        StockQty = p.StockQty,
+        Sku = p.Sku,
         Attributes = p.Details,
         ChildLevel = p.ChildLevel,
         Children = p.Children,
@@ -92,7 +112,7 @@ public static class ProductTree
     {
         if (node.Children.Count == 0)
         {
-            result.Add(new SellableItem(path.ToList(), EffectivePrice(path), path.All(s => s.Node.InStock), EffectiveAttributes(path)));
+            result.Add(new SellableItem(path.ToList(), EffectivePrice(path), path.All(s => s.Node.IsInStock), EffectiveAttributes(path)));
             return;
         }
         foreach (var child in node.Children)
@@ -187,6 +207,7 @@ public static class ProductTree
         foreach (var n in nodes)
         {
             n.Name = (n.Name ?? string.Empty).Trim();
+            n.Sku = string.IsNullOrWhiteSpace(n.Sku) ? null : n.Sku.Trim();
             if (string.IsNullOrWhiteSpace(n.Id)) n.Id = ProductNode.NewId();
             n.Attributes = (n.Attributes ?? [])
                 .Where(a => !string.IsNullOrWhiteSpace(a.Name) && !string.IsNullOrWhiteSpace(a.Value))
@@ -220,6 +241,8 @@ public static class ProductTree
             if (c.Name.Length > MaxNameLength) return $"'{c.Name[..20]}...' is too long (max {MaxNameLength} characters).";
             if (!seen.Add(c.Name)) return $"'{c.Name}' appears twice under '{parentName}'.";
             if (c.Price < 0) return $"Price of '{c.Name}' can't be negative.";
+            if (c.StockQty < 0) return $"Stock quantity of '{c.Name}' can't be negative.";
+            if (c.Sku?.Length > 50) return $"SKU of '{c.Name}' can't be longer than 50 characters.";
             if (c.Attributes.Any(a => a.Name.Length > 50 || a.Value.Length > 200))
                 return $"An attribute on '{c.Name}' is too long (name max 50, value max 200).";
             var error = ValidateChildren(c.Name, c.ChildLevel, c.Children);

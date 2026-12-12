@@ -19,6 +19,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
     public DbSet<WebhookEvent> WebhookEvents => Set<WebhookEvent>();
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Category> Categories => Set<Category>();
+    public DbSet<CatalogNode> ProductNodes => Set<CatalogNode>();
+    public DbSet<NodeAttribute> NodeAttributes => Set<NodeAttribute>();
     public DbSet<ShopSettings> ShopSettings => Set<ShopSettings>();
 
     /// <summary>

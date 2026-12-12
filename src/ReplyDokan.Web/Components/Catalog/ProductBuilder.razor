@@ -84,6 +84,10 @@
                             {
                                 <span class="pb__oos">Out</span>
                             }
+                            else if (item.StockQty is int qty && item.Children.Count == 0)
+                            {
+                                <span class="pb__qty" title="In stock">@qty</span>
+                            }
                             @if (item.Children.Count > 0)
                             {
                                 <span class="pb__sub">@item.Children.Count</span>
@@ -144,6 +148,17 @@
                            @onchange="e => SetPrice(node, e.Value?.ToString())" aria-label="Price" />
                 </div>
                 <span class="pb__hint">@PriceHint(path, node)</span>
+            </div>
+            <div class="pb__field">
+                <label class="pb__lbl">Stock quantity</label>
+                <input class="pb__input" type="number" min="0" step="1" inputmode="numeric" value="@node.StockQty"
+                       placeholder="Not tracked" @onchange="e => SetQty(node, e.Value?.ToString())" aria-label="Stock quantity" />
+                <span class="pb__hint">@(node.StockQty is null ? "Optional — leave empty if you don't count stock." : node.StockQty == 0 ? "0 = sold out; customers won't be offered it." : node.Children.Count > 0 ? "Total for this level." : "")</span>
+            </div>
+            <div class="pb__field">
+                <label class="pb__lbl">SKU <span class="pb__muted">(optional)</span></label>
+                <input class="pb__input" value="@node.Sku" placeholder="Your code" maxlength="50"
+                       @onchange="e => { node.Sku = e.Value?.ToString(); Changed(); }" aria-label="SKU" />
             </div>
             @if (!isRoot)
             {
@@ -281,7 +296,7 @@
     {
         var path = PathSteps().Take(depth).ToList();
         path.Add(new ProductPathStep(depth == 0 ? null : selected[depth - 1].ChildLevel, item));
-        return (ProductTree.EffectivePrice(path), path.All(s => s.Node.InStock));
+        return (ProductTree.EffectivePrice(path), path.All(s => s.Node.IsInStock));
     }
 
     private static List<ProductDetail> InheritedAttributes(List<ProductPathStep> path) =>
@@ -321,6 +336,12 @@
     private void SetPrice(ProductNode node, string? text)
     {
         node.Price = decimal.TryParse(text, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var p) && p >= 0 ? p : null;
+        Changed();
+    }
+
+    private void SetQty(ProductNode node, string? text)
+    {
+        node.StockQty = int.TryParse(text, out var q) && q >= 0 ? q : null;
         Changed();
     }
 

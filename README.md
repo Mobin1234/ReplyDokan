@@ -106,13 +106,23 @@ Saree › Fabric: Silk › Style: Party › Color: Red ৳5,000        ← jotod
              › Katan ৳800                                     ← branch alada level-e thamte pare
 ```
 
-- Product nije root (`Price`, `Details` = attribute, `ChildLevel`, `Children`); niche `ProductNode` (naam, dam?, stock, attribute, `ChildLevel`, `Children`), max 5 level / 500 item.
+- Product nije root; niche `ProductNode` (naam, dam?, stock on/off, **stock qty?**, **SKU?**, attribute, `ChildLevel`, `Children`), max 5 level / 500 item.
+- **DB (relational):** `Products` = shudhu product-level tottho (naam, alias, description, active, `Version` rowversion).
+  Puro tree (root shoho) `ProductNodes` table-e — ek row = ek node:
+  `ParentId` (adjacency list), `Depth`, `LevelName` ("Fabric"), `Path` (`/80/81/` — subtree `LIKE`), `SortOrder`,
+  `Price?`, `StockQty?`, `IsAvailable`, `Sku`, ar save-e hishab kora `IsLeaf`, `EffectivePrice`, `EffectiveAvailable`
+  (inherit kora dam/stock — AI/search join chara pay). Attribute `NodeAttributes` (`NodeId`, `Name`) → `Value`.
+  Index: (ProductId, ParentId, SortOrder), UNIQUE (ParentId, Name), (TenantId, Path), (TenantId, IsLeaf, EffectivePrice), (TenantId, Name, Value).
+- Save (`ProductTreeStore`/`ProductTreeWriter`): ek transaction-e 3 dhap — muche-fela row delete → update/insert (temp naam, jate
+  "Silk ↔ Katan" swap-e unique index na bhange) → asol naam + Path. Node id thake (edit-e row bodlay, notun banay na).
+- Editor khola obosthay onno keu save korle `Version` mile na → "Someone else changed this product…" (data harabe na).
+- Purono JSON column (`Children`, `Details`, `Price`, `ChildLevel`, `Options`, `Variants`) DB-te ache (`Legacy*` property);
+  app start-e `ProductTreeBackfill` ekbar row-e niye ase ar column khali kore.
 - Dam o attribute **upore theke niche inherit** hoy; niche dile override. Out of stock niche-r shob-e jay.
 - Bikri-joggo item = shesh level (child nai). Protteker (nije ba upore) dam lagbe — save-e check.
 - Editor (`/products/new`): **step column** builder — ① Product → ② Fabric → ③ Style → ④ Color (bam theke dane, step number + level naam).
   Item click korle pashe tar niche-r level; na thakle "Add a level under …". Niche selected item-er dam/stock/attribute,
   "Copy to all …" (ek list shob sibling-e). Shesh-e "How the AI sees it" (`ProductDescriber`, Phase 6-e AI prompt).
-- Purono format (Options/Variants, size-only) load-er shomoy nijei tree-te convert (`Product.UpgradeToTree`); save-e notun format.
 - CSV: `colors` / `sizes` column → Color / Size level (duitai thakle Color › Size). Gobhir structure builder-e.
 - Purono Category feature UI theke bad (confusing chilo); `Categories` table/data DB-te ache, use hoy na.
 

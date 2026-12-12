@@ -8,7 +8,10 @@ namespace ReplyDokan.Core.Catalog;
 /// Structure puro seller-er hate (dekhun <see cref="ProductNode"/>):
 ///   Saree (৳500, Type: Silk saree)                         — ekhanei thamte pare, ba
 ///   Saree › [Fabric] Silk › [Style] Party › [Color] Red ৳5,000 — jotodur khushi.
-/// Product nije root: <see cref="Price"/>, <see cref="Details"/> (attribute), <see cref="ChildLevel"/>, <see cref="Children"/>.
+///
+/// Storage: <c>Products</c> row-e shudhu product-level tottho. Tree (root shoho) <c>ProductNodes</c> +
+/// <c>NodeAttributes</c> table-e (<see cref="CatalogNode"/>). Load-er por niche-r in-memory property gulo
+/// (<see cref="Price"/>, <see cref="Details"/>, <see cref="ChildLevel"/>, <see cref="Children"/>...) root node theke bhora hoy.
 /// </summary>
 public class Product : ITenantOwned
 {
@@ -24,10 +27,32 @@ public class Product : ITenantOwned
     /// <summary>Customer je naame dake: "kurti", "কুর্তি", "long kurti". AI matching-er jonno.</summary>
     public List<string> Aliases { get; set; } = [];
 
+    public StockStatus StockStatus { get; set; } = StockStatus.InStock;
+
+    public string? Description { get; set; }
+
+    public bool IsActive { get; set; } = true;
+
+    /// <summary>Optimistic concurrency: editor khola obosthay onno keu save korle dhora pore.</summary>
+    public byte[]? Version { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+
+    // ---- Tree (in-memory; DB-te ProductNodes) — root node-er value ----
+
+    /// <summary>Root-er DB id (0 = ekhono save hoy ni).</summary>
+    public long RootNodeId { get; set; }
+
     /// <summary>Root-er dam. Null hole niche-r level-e dam thakte hobe.</summary>
     public decimal? Price { get; set; }
 
-    /// <summary>Root-er attribute (Type: Silk saree, Fabric: Cotton...). Niche-r level inherit kore.</summary>
+    /// <summary>Root-er koyta stock (null = gona hoy na). Shudhu single-item product-e kaje lage.</summary>
+    public int? StockQty { get; set; }
+
+    public string? Sku { get; set; }
+
+    /// <summary>Root-er attribute (Type: Silk saree...). Niche-r level inherit kore.</summary>
     public List<ProductDetail> Details { get; set; } = [];
 
     /// <summary>Prothom level-er naam ("Fabric", "Color"...). Children na thakle null.</summary>
@@ -36,22 +61,42 @@ public class Product : ITenantOwned
     /// <summary>Prothom level-er item (Silk, Katan...), protteker niche aro level thakte pare.</summary>
     public List<ProductNode> Children { get; set; } = [];
 
-    public StockStatus StockStatus { get; set; } = StockStatus.InStock;
+    // ---- Purono column (ProductNodes-er age). Startup backfill row-e niye khali kore. ----
 
-    public string? Description { get; set; }
+    public decimal? LegacyPrice { get; set; }
+    public List<ProductDetail> LegacyDetails { get; set; } = [];
+    public string? LegacyChildLevel { get; set; }
+    public List<ProductNode> LegacyChildren { get; set; } = [];
 
-    public bool IsActive { get; set; } = true;
-
-    public DateTimeOffset CreatedAt { get; set; }
-    public DateTimeOffset UpdatedAt { get; set; }
-
-    // ---- Purono format (shudhu porar jonno; load-e tree-te convert hoy, save-e khali hoy) ----
-
-    /// <summary>[Legacy] Option list. <see cref="UpgradeToTree"/> eta <see cref="Children"/>-e ane.</summary>
+    /// <summary>[Legacy] Option list (aro purono format).</summary>
     public List<ProductOption> Options { get; set; } = [];
 
-    /// <summary>[Legacy] Option combination. <see cref="UpgradeToTree"/> eta <see cref="Children"/>-e ane.</summary>
+    /// <summary>[Legacy] Option combination (aro purono format).</summary>
     public List<ProductVariant> Variants { get; set; } = [];
+
+    public bool HasLegacyData =>
+        LegacyPrice is not null || (LegacyDetails?.Count ?? 0) > 0 || (LegacyChildren?.Count ?? 0) > 0
+        || (Options?.Count ?? 0) > 0 || (Variants?.Count ?? 0) > 0;
+
+    /// <summary>Purono column theke in-memory tree bhore (ProductNodes row na thakle).</summary>
+    public void LoadFromLegacyColumns()
+    {
+        Price = LegacyPrice;
+        Details = LegacyDetails ?? [];
+        ChildLevel = LegacyChildLevel;
+        Children = LegacyChildren ?? [];
+        UpgradeToTree();
+    }
+
+    public void ClearLegacyColumns()
+    {
+        LegacyPrice = null;
+        LegacyDetails = [];
+        LegacyChildLevel = null;
+        LegacyChildren = [];
+        Options = [];
+        Variants = [];
+    }
 
     /// <summary>
     /// Item-er dam: "Silk / Party / Red" (puro path) ba shudhu shesh naam ("Red"); null/khali = product-er dam.
@@ -68,12 +113,11 @@ public class Product : ITenantOwned
     }
 
     /// <summary>
-    /// DB theke load-er por call korun: null list thik kore, ar purono Options/Variants (ba aro purono
-    /// shudhu-size variant) theke tree banay. Notun format-e thakle kichu kore na.
+    /// Null list thik kore, ar <see cref="Options"/>/<see cref="Variants"/> (purono format, ba aro purono
+    /// shudhu-size variant) theke tree banay. Tree age thekei thakle kichu kore na.
     /// </summary>
     public void UpgradeToTree()
     {
-        // DB-te column NULL ba purono JSON-e field na thakle EF list-e null boshay — khali list kore dao.
         Aliases ??= [];
         Options ??= [];
         Details ??= [];

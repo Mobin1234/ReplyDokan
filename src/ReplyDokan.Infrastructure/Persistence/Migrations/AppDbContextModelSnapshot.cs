@@ -155,6 +155,103 @@ namespace ReplyDokan.Infrastructure.Persistence.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("ReplyDokan.Core.Catalog.CatalogNode", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<byte>("Depth")
+                        .HasColumnType("tinyint");
+
+                    b.Property<bool>("EffectiveAvailable")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal?>("EffectivePrice")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<bool>("IsAvailable")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsLeaf")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("LevelName")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<long?>("ParentId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Path")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(400)");
+
+                    b.Property<decimal?>("Price")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Sku")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("StockQty")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("ParentId", "Name")
+                        .IsUnique()
+                        .HasFilter("[ParentId] IS NOT NULL");
+
+                    b.HasIndex("TenantId", "Path");
+
+                    b.HasIndex("ProductId", "ParentId", "SortOrder");
+
+                    b.HasIndex("TenantId", "IsLeaf", "EffectivePrice");
+
+                    b.ToTable("ProductNodes", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ProductNodes_Price", "[Price] IS NULL OR [Price] >= 0");
+
+                            t.HasCheckConstraint("CK_ProductNodes_Root", "([ParentId] IS NULL AND [Depth] = 0) OR ([ParentId] IS NOT NULL AND [Depth] > 0)");
+
+                            t.HasCheckConstraint("CK_ProductNodes_StockQty", "[StockQty] IS NULL OR [StockQty] >= 0");
+                        });
+                });
+
             modelBuilder.Entity("ReplyDokan.Core.Catalog.Category", b =>
                 {
                     b.Property<int>("Id")
@@ -199,6 +296,35 @@ namespace ReplyDokan.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ReplyDokan.Core.Catalog.NodeAttribute", b =>
+                {
+                    b.Property<long>("NodeId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("NodeId", "Name");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "Name", "Value");
+
+                    b.ToTable("NodeAttributes", (string)null);
+                });
+
             modelBuilder.Entity("ReplyDokan.Core.Catalog.Product", b =>
                 {
                     b.Property<int>("Id")
@@ -214,15 +340,6 @@ namespace ReplyDokan.Infrastructure.Persistence.Migrations
                     b.Property<int?>("CategoryId")
                         .HasColumnType("int");
 
-                    b.Property<string>("ChildLevel")
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
-
-                    b.Property<string>("Children")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)")
-                        .HasColumnName("Children");
-
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -233,14 +350,25 @@ namespace ReplyDokan.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
+                    b.Property<string>("LegacyChildLevel")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("ChildLevel");
+
+                    b.Property<string>("LegacyChildren")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("Children");
+
+                    b.Property<decimal?>("LegacyPrice")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)")
+                        .HasColumnName("Price");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
-
-                    b.Property<decimal?>("Price")
-                        .HasPrecision(12, 2)
-                        .HasColumnType("decimal(12,2)");
 
                     b.Property<string>("StockStatus")
                         .IsRequired()
@@ -252,6 +380,11 @@ namespace ReplyDokan.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("datetimeoffset");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
 
                     b.HasKey("Id");
 
@@ -507,6 +640,24 @@ namespace ReplyDokan.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("ReplyDokan.Core.Catalog.CatalogNode", b =>
+                {
+                    b.HasOne("ReplyDokan.Core.Catalog.CatalogNode", "Parent")
+                        .WithMany()
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("ReplyDokan.Core.Catalog.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Parent");
+
+                    b.Navigation("Product");
+                });
+
             modelBuilder.Entity("ReplyDokan.Core.Catalog.Category", b =>
                 {
                     b.HasOne("ReplyDokan.Core.Catalog.Category", "Parent")
@@ -548,6 +699,17 @@ namespace ReplyDokan.Infrastructure.Persistence.Migrations
                     b.Navigation("Parent");
                 });
 
+            modelBuilder.Entity("ReplyDokan.Core.Catalog.NodeAttribute", b =>
+                {
+                    b.HasOne("ReplyDokan.Core.Catalog.CatalogNode", "Node")
+                        .WithMany("Attributes")
+                        .HasForeignKey("NodeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Node");
+                });
+
             modelBuilder.Entity("ReplyDokan.Core.Catalog.Product", b =>
                 {
                     b.HasOne("ReplyDokan.Core.Catalog.Category", "Category")
@@ -555,7 +717,7 @@ namespace ReplyDokan.Infrastructure.Persistence.Migrations
                         .HasForeignKey("CategoryId")
                         .OnDelete(DeleteBehavior.SetNull);
 
-                    b.OwnsMany("ReplyDokan.Core.Catalog.ProductDetail", "Details", b1 =>
+                    b.OwnsMany("ReplyDokan.Core.Catalog.ProductDetail", "LegacyDetails", b1 =>
                         {
                             b1.Property<int>("ProductId");
 
@@ -666,7 +828,7 @@ namespace ReplyDokan.Infrastructure.Persistence.Migrations
 
                     b.Navigation("Category");
 
-                    b.Navigation("Details");
+                    b.Navigation("LegacyDetails");
 
                     b.Navigation("Options");
 
@@ -681,6 +843,11 @@ namespace ReplyDokan.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("ReplyDokan.Core.Catalog.CatalogNode", b =>
+                {
+                    b.Navigation("Attributes");
                 });
 #pragma warning restore 612, 618
         }

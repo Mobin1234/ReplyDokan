@@ -29,25 +29,11 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
             t.HasCheckConstraint("CK_Products_Children_IsJson", "[Children] IS NULL OR ISJSON([Children]) = 1");
         });
 
-        // Seller-er level tree (Silk › Party › Red...) — je kono gobhirota, tai ekta JSON column-e
-        // (EF owned type recursive hote pare na). Comparer JSON diye change dhore.
-        b.Property(x => x.Children)
-            .HasConversion(
-                v => JsonSerializer.Serialize(v, JsonOptions),
-                s => string.IsNullOrWhiteSpace(s) ? new List<ProductNode>() : JsonSerializer.Deserialize<List<ProductNode>>(s, JsonOptions) ?? new List<ProductNode>(),
-                new ValueComparer<List<ProductNode>>(
-                    (a, c) => JsonSerializer.Serialize(a, JsonOptions) == JsonSerializer.Serialize(c, JsonOptions),
-                    v => JsonSerializer.Serialize(v, JsonOptions).GetHashCode(),
-                    v => JsonSerializer.Deserialize<List<ProductNode>>(JsonSerializer.Serialize(v, JsonOptions), JsonOptions)!))
-            .HasColumnName("Children")
-            .HasColumnType("nvarchar(max)");
-        b.Property(x => x.ChildLevel).HasMaxLength(50);
-
         b.HasKey(x => x.Id);
         b.Property(x => x.Name).HasMaxLength(200).IsRequired();
-        b.Property(x => x.Price).HasPrecision(12, 2);
         b.Property(x => x.Description).HasMaxLength(2000);
         b.Property(x => x.StockStatus).HasConversion<string>().HasMaxLength(20);
+        b.Property(x => x.Version).IsRowVersion();
 
         // List<string> -> JSON array (EF primitive collection).
         b.Property(x => x.Aliases).IsRequired();
@@ -58,22 +44,43 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
             .HasForeignKey(x => x.CategoryId)
             .OnDelete(DeleteBehavior.SetNull);
 
-        // Option (Color: [Red, Blue]) -> JSON column.
-        b.OwnsMany(x => x.Options, o =>
-        {
-            o.ToJson("Options");
-            o.Property(p => p.Name).HasMaxLength(50);
-        });
+        // ---- Tree in-memory: ProductNodes table theke load/save (ProductTreeStore) ----
+        b.Ignore(x => x.RootNodeId);
+        b.Ignore(x => x.Price);
+        b.Ignore(x => x.StockQty);
+        b.Ignore(x => x.Sku);
+        b.Ignore(x => x.Details);
+        b.Ignore(x => x.ChildLevel);
+        b.Ignore(x => x.Children);
+        b.Ignore(x => x.HasLegacyData);
 
-        // Fixed detail (Fabric: Silk) -> JSON column.
-        b.OwnsMany(x => x.Details, d =>
+        // ---- Purono column (ager format) — naam same, tai data thake; startup backfill row-e ane ----
+        b.Property(x => x.LegacyPrice).HasColumnName("Price").HasPrecision(12, 2);
+        b.Property(x => x.LegacyChildLevel).HasColumnName("ChildLevel").HasMaxLength(50);
+        b.Property(x => x.LegacyChildren)
+            .HasConversion(
+                v => JsonSerializer.Serialize(v, JsonOptions),
+                s => string.IsNullOrWhiteSpace(s) ? new List<ProductNode>() : JsonSerializer.Deserialize<List<ProductNode>>(s, JsonOptions) ?? new List<ProductNode>(),
+                new ValueComparer<List<ProductNode>>(
+                    (a, c) => JsonSerializer.Serialize(a, JsonOptions) == JsonSerializer.Serialize(c, JsonOptions),
+                    v => JsonSerializer.Serialize(v, JsonOptions).GetHashCode(),
+                    v => JsonSerializer.Deserialize<List<ProductNode>>(JsonSerializer.Serialize(v, JsonOptions), JsonOptions)!))
+            .HasColumnName("Children")
+            .HasColumnType("nvarchar(max)");
+
+        b.OwnsMany(x => x.LegacyDetails, d =>
         {
             d.ToJson("Details");
             d.Property(p => p.Name).HasMaxLength(50);
             d.Property(p => p.Value).HasMaxLength(200);
         });
 
-        // Variant (Red / M, dam, stock) -> JSON column, bhitore selection list.
+        b.OwnsMany(x => x.Options, o =>
+        {
+            o.ToJson("Options");
+            o.Property(p => p.Name).HasMaxLength(50);
+        });
+
         b.OwnsMany(x => x.Variants, v =>
         {
             v.ToJson("Variants");
@@ -88,6 +95,69 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
     }
 }
 
+/// <summary>
+/// ProductNodes: adjacency list (ParentId) + materialized path. Root = ParentId NULL.
+/// </summary>
+public class CatalogNodeConfiguration : IEntityTypeConfiguration<CatalogNode>
+{
+    public void Configure(EntityTypeBuilder<CatalogNode> b)
+    {
+        b.ToTable("ProductNodes", t =>
+        {
+            t.HasCheckConstraint("CK_ProductNodes_Price", "[Price] IS NULL OR [Price] >= 0");
+            t.HasCheckConstraint("CK_ProductNodes_StockQty", "[StockQty] IS NULL OR [StockQty] >= 0");
+            t.HasCheckConstraint("CK_ProductNodes_Root", "([ParentId] IS NULL AND [Depth] = 0) OR ([ParentId] IS NOT NULL AND [Depth] > 0)");
+        });
+
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Name).HasMaxLength(200).IsRequired();
+        b.Property(x => x.LevelName).HasMaxLength(50);
+        b.Property(x => x.Path).HasMaxLength(400).IsUnicode(false).IsRequired();
+        b.Property(x => x.Price).HasPrecision(12, 2);
+        b.Property(x => x.EffectivePrice).HasPrecision(12, 2);
+        b.Property(x => x.Sku).HasMaxLength(50);
+        b.Property(x => x.RowVersion).IsRowVersion();
+
+        // Product muchle puro tree muche jay
+        b.HasOne(x => x.Product)
+            .WithMany()
+            .HasForeignKey(x => x.ProductId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // Self reference: child thakle parent DB-te shorasori muchbe na (service niche theke muche)
+        b.HasOne(x => x.Parent)
+            .WithMany()
+            .HasForeignKey(x => x.ParentId)
+            .OnDelete(DeleteBehavior.NoAction);
+
+        b.HasMany(x => x.Attributes)
+            .WithOne(a => a.Node)
+            .HasForeignKey(a => a.NodeId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // Editor: ek product-er puro tree ek query-te
+        b.HasIndex(x => new { x.ProductId, x.ParentId, x.SortOrder });
+        // Ek level-e ek naam ekbar (root bad: ParentId NULL filter-e bad pore)
+        b.HasIndex(x => new { x.ParentId, x.Name }).IsUnique().HasFilter("[ParentId] IS NOT NULL");
+        // Subtree: Path LIKE '/12/45/%'
+        b.HasIndex(x => new { x.TenantId, x.Path });
+        // Search/AI: bikri-joggo item, dam diye
+        b.HasIndex(x => new { x.TenantId, x.IsLeaf, x.EffectivePrice });
+    }
+}
+
+public class NodeAttributeConfiguration : IEntityTypeConfiguration<NodeAttribute>
+{
+    public void Configure(EntityTypeBuilder<NodeAttribute> b)
+    {
+        b.ToTable("NodeAttributes");
+        b.HasKey(x => new { x.NodeId, x.Name });
+        b.Property(x => x.Name).HasMaxLength(50).IsRequired();
+        b.Property(x => x.Value).HasMaxLength(200).IsRequired();
+        // Search: "Color = Red" je kono product-e
+        b.HasIndex(x => new { x.TenantId, x.Name, x.Value });
+    }
+}
 public class CategoryConfiguration : IEntityTypeConfiguration<Category>
 {
     public void Configure(EntityTypeBuilder<Category> b)

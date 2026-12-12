@@ -169,45 +169,53 @@ public sealed class ProductCsvImporter(IAppDbContextFactory dbFactory, TimeProvi
         return sizes.Count > 0 ? ("Size", SizeNodes()) : (null, []);
     }
 
-    /// <summary>Shob row ek SaveChanges-e: hoy shob import hobe, na hole kichui na.</summary>
+    /// <summary>Shob product (ar tader tree row) ek transaction-e: hoy shob import hobe, na hole kichui na.</summary>
     public async Task<ImportOutcome> ImportAsync(IReadOnlyList<ProductImportRow> rows, CancellationToken ct = default)
     {
         await using var db = dbFactory.CreateDbContext();
         var existing = (await db.Products.ToListAsync(ct))
             .ToDictionary(p => p.Name, StringComparer.OrdinalIgnoreCase);
+        var existingNodes = await ProductTreeStore.LoadAsync(db, existing.Values.Select(p => p.Id).ToList(), track: true, ct);
 
         var now = clock.GetUtcNow();
         int created = 0, updated = 0;
+        var writers = new List<ProductTreeWriter>();
 
         foreach (var row in rows)
         {
-            if (!existing.TryGetValue(row.Name, out var p))
+            List<CatalogNode> nodes;
+            if (!existing.TryGetValue(row.Name, out var entity))
             {
-                p = new Product { CreatedAt = now };
-                db.Products.Add(p);
-                existing[row.Name] = p;
+                entity = new Product { CreatedAt = now };
+                db.Products.Add(entity);
+                existing[row.Name] = entity;
+                nodes = [];
                 created++;
             }
             else
             {
+                nodes = existingNodes.GetValueOrDefault(entity.Id) ?? [];
                 updated++;
             }
 
-            p.Name = row.Name;
-            p.Aliases = row.Aliases;
-            p.Price = row.Price;
-            p.Details = row.Details;
-            p.ChildLevel = row.ChildLevel;
-            p.Children = row.Children;
-            p.Options = [];
-            p.Variants = [];
-            p.StockStatus = row.StockStatus;
-            p.Description = row.Description;
-            p.IsActive = row.IsActive;
-            p.UpdatedAt = now;
+            // CSV-e tree pura notun (purono row-er id nai), tai ager item gulo bodle jay
+            var input = new Product
+            {
+                Name = row.Name,
+                Aliases = row.Aliases,
+                Price = row.Price,
+                Details = row.Details,
+                ChildLevel = row.ChildLevel,
+                Children = row.Children,
+                StockStatus = row.StockStatus,
+                Description = row.Description,
+                IsActive = row.IsActive,
+            };
+            ProductRules.CopyNormalized(input, entity);
+            entity.UpdatedAt = now;
+            writers.Add(new ProductTreeWriter(db, entity, input, nodes, now));
         }
 
-        await db.SaveChangesAsync(ct);
+        await ProductTreeStore.SaveAsync(db, writers, ct);
         return new ImportOutcome(created, updated);
-    }
-}
+    }}
