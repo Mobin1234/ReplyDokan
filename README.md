@@ -96,6 +96,14 @@ Notun tenant-er data entity: `ITenantOwned` implement korlei query filter + `Ten
 | 2.3 | `ShopSettings` (`/settings`): delivery charge, payment info, FAQ, comment template `{name}` | ✅ save → reload |
 | 2.4 | `/products/import` CSV (preview → all-or-nothing import, naam diye update) | ✅ sample 20 product import |
 
+**Catalog page (`/products`)** — Shopify Polaris / Adobe Commerce tree pattern style:
+
+- Bam-e **category tree** (expand/collapse, product count, hover-e `+` diye sub-category).
+- Majhe breadcrumb + **sub-category tile** (Saree › Silk, Katan, Chiffon …), click kore niche nama.
+- Niche oi node-er **product list**; row khulle variant (Color: Red ৳5,000 / Blue ৳5,200) — dam o stock sheikhanei edit + "Save prices".
+- **Quick add**: category-te dariye naam (path theke: "Party Silk Saree"), dam, color → variant shoho product.
+- URL-e `?category=ID`, tai reload/share korle eki jaygay.
+
 **Flexible attribute (Phase 2 improvement):**
 
 - **Category tree** (`/products/categories`): Saree › Jamdani … (max 4 level). Prottek category-te attribute template

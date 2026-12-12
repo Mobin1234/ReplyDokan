@@ -196,7 +196,13 @@
                         && !editing.Attributes.Any(a => string.Equals(a.Name, q.Item1, StringComparison.OrdinalIgnoreCase))
                         && !inherited.Any(a => string.Equals(a.Name, q.Item1, StringComparison.OrdinalIgnoreCase)));
 
-    protected override async Task OnInitializedAsync() => await LoadAsync();
+    [SupplyParameterFromQuery(Name = "id")] public int? IdQuery { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        if (IdQuery is int id) Select(id);
+    }
 
     private async Task LoadAsync()
     {

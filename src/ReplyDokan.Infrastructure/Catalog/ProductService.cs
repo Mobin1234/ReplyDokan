@@ -36,7 +36,7 @@ public sealed class ProductService(IAppDbContextFactory dbFactory, TimeProvider 
         return products;
     }
 
-    private static bool Matches(Product p, string s) =>
+    public static bool Matches(Product p, string s) =>
         p.Name.Contains(s, StringComparison.OrdinalIgnoreCase)
         || p.Aliases.Any(a => a.Contains(s, StringComparison.OrdinalIgnoreCase))
         || p.Options.Any(o => o.Values.Any(v => v.Contains(s, StringComparison.OrdinalIgnoreCase)))
@@ -83,6 +83,36 @@ public sealed class ProductService(IAppDbContextFactory dbFactory, TimeProvider 
 
         await db.SaveChangesAsync(ct);
         return SaveResult.Ok(entity.Id);
+    }
+
+    /// <summary>
+    /// List theke druto edit: shudhu variant-er dam o stock (naam diye mile). Option/variant structure bodlay na.
+    /// </summary>
+    public async Task<SaveResult> UpdateVariantPricesAsync(int id, IReadOnlyList<ProductVariant> edited, CancellationToken ct = default)
+    {
+        if (edited.Any(v => v.Price < 0)) return SaveResult.Fail("Variant prices can't be negative.");
+
+        await using var db = dbFactory.CreateDbContext();
+        var p = await db.Products.FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (p is null) return SaveResult.Fail("Product not found.");
+        p.UpgradeLegacyVariants();
+
+        // Owned JSON collection: notun list assign korle EF column ta update kore.
+        p.Variants = p.Variants.Select(v =>
+        {
+            var e = edited.FirstOrDefault(x => string.Equals(x.Name, v.Name, StringComparison.OrdinalIgnoreCase));
+            return new ProductVariant
+            {
+                Name = v.Name,
+                Selections = v.Selections.Select(s => new VariantSelection { Option = s.Option, Value = s.Value }).ToList(),
+                Sku = v.Sku,
+                Price = e is null ? v.Price : e.Price,
+                InStock = e?.InStock ?? v.InStock,
+            };
+        }).ToList();
+        p.UpdatedAt = clock.GetUtcNow();
+        await db.SaveChangesAsync(ct);
+        return SaveResult.Ok(id);
     }
 
     public async Task SetActiveAsync(int id, bool isActive, CancellationToken ct = default)

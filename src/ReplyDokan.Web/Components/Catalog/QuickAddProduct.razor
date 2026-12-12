@@ -1,0 +1,113 @@
+@using ReplyDokan.Core.Catalog
+@using ReplyDokan.Infrastructure.Catalog
+
+@inject ProductService ProductSvc
+@inject ISnackbar Snackbar
+
+@* Selected category-te druto product: naam (path theke suggest), dam, ekta option (Color) + value. *@
+
+<div class="qa">
+    <div class="qa__head">
+        <MudIcon Icon="@Icons.Material.Outlined.AddBox" Color="Color.Primary" Size="Size.Small" />
+        <span>Quick add to <b>@CategoryPath</b></span>
+        <MudSpacer />
+        <MudLink Href="@($"products/new?category={CategoryId}")" Typo="Typo.caption">Open full editor</MudLink>
+    </div>
+
+    <div class="qa__grid">
+        <MudTextField @bind-Value="name" Label="Product name" Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" />
+        <MudNumericField T="decimal?" @bind-Value="price" Label="Price" Adornment="Adornment.Start" AdornmentText="৳" Min="0"
+                         HideSpinButtons="true" Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" />
+        <MudTextField @bind-Value="optionName" Label="Option" Placeholder="e.g. Color" Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" />
+    </div>
+
+    <ChipInput @bind-Values="values" Placeholder="@($"{(string.IsNullOrWhiteSpace(optionName) ? "Values" : optionName)} — e.g. Red, Blue (optional)")"
+               Suggestions="Suggestions" SuggestionsLabel="From category:" />
+
+    @if (error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Dense="true" Class="mt-2">@error</MudAlert>
+    }
+
+    <div class="qa__foot">
+        <span class="pr__muted">
+            @if (values.Count > 0)
+            {
+                @($"Creates {values.Count} variant{(values.Count == 1 ? "" : "s")} — set each price after saving.")
+            }
+            else
+            {
+                @("No options — a single item.")
+            }
+        </span>
+        <MudSpacer />
+        <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="OnCancel">Cancel</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" Disabled="saving || string.IsNullOrWhiteSpace(name) || price is null"
+                   OnClick="CreateAsync" StartIcon="@Icons.Material.Filled.Check">
+            @(saving ? "Creating..." : "Create product")
+        </MudButton>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public CategoryCatalog Catalog { get; set; } = default!;
+    [Parameter, EditorRequired] public int CategoryId { get; set; }
+    [Parameter] public EventCallback<int> OnCreated { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    private string name = "";
+    private decimal? price;
+    private string optionName = "Color";
+    private List<string> values = [];
+    private List<AttributeTemplate> templates = [];
+    private string? error;
+    private bool saving;
+    private int? preparedFor;
+
+    private string CategoryPath => Catalog.Path(CategoryId);
+
+    private IEnumerable<string> Suggestions =>
+        templates.FirstOrDefault(t => string.Equals(t.Name, optionName?.Trim(), StringComparison.OrdinalIgnoreCase))?.Values ?? [];
+
+    protected override void OnParametersSet()
+    {
+        if (preparedFor == CategoryId) return;
+        preparedFor = CategoryId;
+        templates = Catalog.EffectiveAttributes(CategoryId);
+        name = Catalog.SuggestProductName(CategoryId);
+        optionName = templates.FirstOrDefault(t => t.Kind == AttributeKind.Option)?.Name ?? "Color";
+        values = [];
+        price = null;
+        error = null;
+    }
+
+    private async Task CreateAsync()
+    {
+        error = null;
+        saving = true;
+        try
+        {
+            var product = new Product
+            {
+                Name = name,
+                Price = price ?? 0,
+                CategoryId = CategoryId,
+                Options = values.Count > 0 && !string.IsNullOrWhiteSpace(optionName)
+                    ? [new ProductOption { Name = optionName.Trim(), Values = [.. values] }]
+                    : [],
+                // Category-r Detail template gulo (Fabric...) khali rekhe dile save-e baad pore; tai shudhu option.
+            };
+
+            var result = await ProductSvc.SaveAsync(product);
+            if (!result.Succeeded) { error = result.Error; return; }
+
+            Snackbar.Add($"{name.Trim()} created", Severity.Success);
+            preparedFor = null; // porer bar abar suggest
+            await OnCreated.InvokeAsync(result.Id!.Value);
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+}

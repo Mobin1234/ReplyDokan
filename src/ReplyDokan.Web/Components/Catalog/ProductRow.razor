@@ -1,0 +1,229 @@
+@using ReplyDokan.Core.Catalog
+@using ReplyDokan.Infrastructure.Catalog
+
+@inject ProductService ProductSvc
+@inject ISnackbar Snackbar
+
+@* Ek product = ek row. Click korle variant (Red ৳5,000 / Blue ৳5,200) khule, sheikhanei dam o stock edit. *@
+
+<div class="pr @(expanded ? "pr--open" : "") @(Product.IsActive ? "" : "pr--inactive")">
+    <div class="pr__main" @onclick="ToggleExpand">
+        <button type="button" class="pr__chev" aria-expanded="@expanded" aria-label="@(expanded ? "Hide" : "Show") variants of @Product.Name"
+                @onclick="ToggleExpand" @onclick:stopPropagation="true">
+            <MudIcon Icon="@(expanded ? Icons.Material.Filled.ExpandMore : Icons.Material.Filled.ChevronRight)" Size="Size.Small" />
+        </button>
+
+        <div class="pr__title">
+            <a href="@($"products/{Product.Id}")" class="pr__name" @onclick:stopPropagation="true">@Product.Name</a>
+            <div class="pr__meta">
+                @if (!string.IsNullOrEmpty(PathLabel))
+                {
+                    <span class="pr__path">@PathLabel</span>
+                }
+                @if (Product.Aliases.Count > 0)
+                {
+                    <span class="pr__alias">@string.Join(", ", Product.Aliases.Take(4))</span>
+                }
+            </div>
+        </div>
+
+        <div class="pr__opts">
+            @if (Product.Options.Count == 0)
+            {
+                <span class="pr__muted">Single item</span>
+            }
+            else
+            {
+                @foreach (var o in Product.Options)
+                {
+                    <div class="pr__optline">
+                        <span class="pr__optname">@o.Name</span>
+                        @foreach (var v in o.Values.Take(5))
+                        {
+                            <span class="pr__val">@v</span>
+                        }
+                        @if (o.Values.Count > 5)
+                        {
+                            <span class="pr__muted">+@(o.Values.Count - 5)</span>
+                        }
+                    </div>
+                }
+            }
+        </div>
+
+        <div class="pr__price">@PriceRange</div>
+
+        <div class="pr__stock"><StockChip Status="Product.StockStatus" /></div>
+
+        <div class="pr__actions" @onclick:stopPropagation="true">
+            <MudTooltip Text="@(Product.IsActive ? "Active — AI offers it" : "Inactive — AI won't offer it")">
+                <MudSwitch T="bool" Value="Product.IsActive" ValueChanged="ToggleActive" Color="Color.Primary" Size="Size.Small" />
+            </MudTooltip>
+            <MudIconButton Href="@($"products/{Product.Id}")" Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" aria-label="Edit product" />
+            @if (confirmDelete)
+            {
+                <MudButton Size="Size.Small" Color="Color.Error" Variant="Variant.Filled" OnClick="DeleteAsync">Delete</MudButton>
+                <MudButton Size="Size.Small" OnClick="() => confirmDelete = false">Cancel</MudButton>
+            }
+            else
+            {
+                <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" Color="Color.Error" OnClick="() => confirmDelete = true" aria-label="Delete product" />
+            }
+        </div>
+    </div>
+
+    @if (expanded)
+    {
+        <div class="pr__detail">
+            @if (edits.Count == 0)
+            {
+                <div class="pr__nov">
+                    <span>One version only — ৳@Product.Price.ToString("#,0.##").</span>
+                    <MudLink Href="@($"products/{Product.Id}")" Typo="Typo.body2">Add colors or sizes</MudLink>
+                </div>
+            }
+            else
+            {
+                <table class="pv">
+                    <thead>
+                        <tr>
+                            @foreach (var o in Product.Options)
+                            {
+                                <th>@o.Name</th>
+                            }
+                            <th class="pv__price">Price</th>
+                            <th class="pv__stock">In stock</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var v in edits)
+                        {
+                            <tr class="@(v.InStock ? "" : "pv--off")">
+                                @foreach (var o in Product.Options)
+                                {
+                                    <td><span class="pr__val">@(v.Selections.FirstOrDefault(s => s.Option == o.Name)?.Value)</span></td>
+                                }
+                                <td class="pv__price">
+                                    <div class="pv__money">
+                                        <span>৳</span>
+                                        <input type="number" min="0" step="1" inputmode="numeric"
+                                               placeholder="@Product.Price.ToString("0.##")"
+                                               value="@v.Price?.ToString("0.##")"
+                                               @onchange="e => SetPrice(v, e.Value?.ToString())"
+                                               aria-label="Price for @v.Name" />
+                                    </div>
+                                </td>
+                                <td class="pv__stock">
+                                    <MudSwitch T="bool" Value="v.InStock" ValueChanged="b => { v.InStock = b; dirty = true; }" Color="Color.Success" Size="Size.Small"
+                                               aria-label="@($"{v.Name} in stock")" />
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                <div class="pr__bar">
+                    <span class="pr__muted">Empty price = base price ৳@Product.Price.ToString("#,0.##")</span>
+                    <MudSpacer />
+                    @if (dirty)
+                    {
+                        <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="ResetEdits">Discard</MudButton>
+                    }
+                    <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" Disabled="!dirty || saving" OnClick="SaveAsync">
+                        @(saving ? "Saving..." : "Save prices")
+                    </MudButton>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Product Product { get; set; } = default!;
+    [Parameter] public string? PathLabel { get; set; }
+    [Parameter] public bool StartExpanded { get; set; }
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private bool expanded, dirty, saving, confirmDelete;
+    private List<ProductVariant> edits = [];
+    private int? loadedFor;
+
+    protected override void OnParametersSet()
+    {
+        if (loadedFor != Product.Id)
+        {
+            loadedFor = Product.Id;
+            expanded = StartExpanded;
+            ResetEdits();
+        }
+    }
+
+    private string PriceRange
+    {
+        get
+        {
+            var prices = Product.Variants.Select(v => v.Price ?? Product.Price).DefaultIfEmpty(Product.Price).ToList();
+            var (min, max) = (prices.Min(), prices.Max());
+            return min == max ? $"৳{min:#,0.##}" : $"৳{min:#,0.##} – ৳{max:#,0.##}";
+        }
+    }
+
+    private void ToggleExpand() => expanded = !expanded;
+
+    private void ResetEdits()
+    {
+        edits = Product.Variants.Select(v => new ProductVariant
+        {
+            Name = v.Name, Price = v.Price, InStock = v.InStock, Sku = v.Sku,
+            Selections = v.Selections.Select(s => new VariantSelection { Option = s.Option, Value = s.Value }).ToList(),
+        }).ToList();
+        dirty = false;
+    }
+
+    private void SetPrice(ProductVariant v, string? text)
+    {
+        v.Price = decimal.TryParse(text, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var p) && p >= 0
+            ? p
+            : null;
+        dirty = true;
+    }
+
+    private async Task SaveAsync()
+    {
+        saving = true;
+        try
+        {
+            var result = await ProductSvc.UpdateVariantPricesAsync(Product.Id, edits);
+            if (!result.Succeeded) { Snackbar.Add(result.Error!, Severity.Error); return; }
+
+            foreach (var v in Product.Variants)
+            {
+                var e = edits.First(x => x.Name == v.Name);
+                v.Price = e.Price;
+                v.InStock = e.InStock;
+            }
+            dirty = false;
+            Snackbar.Add($"{Product.Name}: prices saved", Severity.Success);
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private async Task ToggleActive(bool value)
+    {
+        await ProductSvc.SetActiveAsync(Product.Id, value);
+        Product.IsActive = value;
+        Snackbar.Add(value ? $"{Product.Name} is active — the AI will offer it" : $"{Product.Name} is inactive — the AI won't offer it", Severity.Info);
+    }
+
+    private async Task DeleteAsync()
+    {
+        confirmDelete = false;
+        if (await ProductSvc.DeleteAsync(Product.Id))
+        {
+            Snackbar.Add($"{Product.Name} deleted", Severity.Success);
+            await OnChanged.InvokeAsync();
+        }
+    }
+}

@@ -1,0 +1,191 @@
+@using ReplyDokan.Core.Catalog
+@using ReplyDokan.Infrastructure.Catalog
+
+@* Bam pasher category tree: expand/collapse, product count, hover-e "+" diye sub-category. *@
+
+<nav class="ct" aria-label="Categories">
+    <div class="ct__head">
+        <span>Categories</span>
+        <button type="button" class="ct__icon-btn" title="New top-level category" @onclick="() => StartAdd(null)">
+            <MudIcon Icon="@Icons.Material.Filled.Add" Size="Size.Small" />
+        </button>
+    </div>
+
+    <button type="button" class="ct__row @(Selected.Kind == CatalogSelectionKind.All ? "ct__row--active" : "")" @onclick="() => Select(CatalogSelection.AllProducts)">
+        <span class="ct__twist"></span>
+        <MudIcon Icon="@Icons.Material.Outlined.Inventory2" Size="Size.Small" Class="ct__glyph" />
+        <span class="ct__name">All products</span>
+        <span class="ct__count">@TotalProducts</span>
+    </button>
+
+    <div class="ct__divider"></div>
+
+    @foreach (var c in Catalog.Children(null))
+    {
+        @RenderNode(c, 0)
+    }
+
+    @if (addingUnder is null && addingRoot)
+    {
+        @RenderAddRow(0)
+    }
+
+    @if (Catalog.All.Count == 0 && !addingRoot)
+    {
+        <div class="ct__empty">
+            No categories yet.
+            <button type="button" class="ct__link" @onclick="() => StartAdd(null)">Create your first one</button>
+        </div>
+    }
+
+    @if (UncategorizedCount > 0)
+    {
+        <div class="ct__divider"></div>
+        <button type="button" class="ct__row @(Selected.Kind == CatalogSelectionKind.Uncategorized ? "ct__row--active" : "")" @onclick="() => Select(CatalogSelection.UncategorizedProducts)">
+            <span class="ct__twist"></span>
+            <MudIcon Icon="@Icons.Material.Outlined.HelpOutline" Size="Size.Small" Class="ct__glyph" />
+            <span class="ct__name">Uncategorized</span>
+            <span class="ct__count">@UncategorizedCount</span>
+        </button>
+    }
+</nav>
+
+@code {
+    [Parameter, EditorRequired] public CategoryCatalog Catalog { get; set; } = default!;
+    [Parameter, EditorRequired] public Dictionary<int, int> Counts { get; set; } = [];
+    [Parameter] public int TotalProducts { get; set; }
+    [Parameter] public int UncategorizedCount { get; set; }
+    [Parameter] public CatalogSelection Selected { get; set; } = CatalogSelection.AllProducts;
+    [Parameter] public EventCallback<CatalogSelection> OnSelect { get; set; }
+
+    /// <summary>(parentId, name) — parent null = top level. Notun category-r id ferot dey (ba null, error hole).</summary>
+    [Parameter] public Func<int?, string, Task<int?>>? OnAddCategory { get; set; }
+
+    private readonly HashSet<int> expanded = [];
+    private int? addingUnder;
+    private bool addingRoot;
+    private string newName = "";
+    private string? addError;
+
+    protected override void OnParametersSet()
+    {
+        // Selected node-er shob ancestor khola rakho
+        if (Selected.CategoryId is int id)
+            foreach (var c in Catalog.Chain(id).SkipLast(1))
+                expanded.Add(c.Id);
+    }
+
+    private RenderFragment RenderNode(Category c, int depth) => __builder =>
+    {
+        var children = Catalog.Children(c.Id);
+        var isOpen = expanded.Contains(c.Id);
+        var active = Selected.CategoryId == c.Id;
+        var canAddChild = depth + 1 < Category.MaxDepth;
+
+        <div class="ct__item">
+            <div class="ct__row @(active ? "ct__row--active" : "")" style="padding-left:@(8 + depth * 16)px">
+                <button type="button" class="ct__twist @(children.Count == 0 ? "ct__twist--leaf" : "")"
+                        aria-label="@(isOpen ? "Collapse" : "Expand") @c.Name" @onclick="() => Toggle(c.Id)" disabled="@(children.Count == 0)">
+                    @if (children.Count > 0)
+                    {
+                        <MudIcon Icon="@(isOpen ? Icons.Material.Filled.ExpandMore : Icons.Material.Filled.ChevronRight)" Size="Size.Small" />
+                    }
+                </button>
+                <button type="button" class="ct__label" @onclick="() => Select(CatalogSelection.ForCategory(c.Id))">
+                    <MudIcon Icon="@(isOpen && children.Count > 0 ? Icons.Material.Outlined.FolderOpen : Icons.Material.Outlined.Folder)" Size="Size.Small" Class="ct__glyph" />
+                    <span class="ct__name">@c.Name</span>
+                </button>
+                <span class="ct__count">@Counts.GetValueOrDefault(c.Id)</span>
+                @if (canAddChild)
+                {
+                    <button type="button" class="ct__icon-btn ct__add" title="Add sub-category to @c.Name" @onclick="() => StartAdd(c.Id)">
+                        <MudIcon Icon="@Icons.Material.Filled.Add" Size="Size.Small" />
+                    </button>
+                }
+            </div>
+
+            @if (isOpen)
+            {
+                @foreach (var child in children)
+                {
+                    @RenderNode(child, depth + 1)
+                }
+            }
+            @if (addingUnder == c.Id)
+            {
+                @RenderAddRow(depth + 1)
+            }
+        </div>
+    };
+
+    private RenderFragment RenderAddRow(int depth) => __builder =>
+    {
+        <div class="ct__add-row" style="padding-left:@(28 + depth * 16)px">
+            <input @ref="addInput" class="ct__input" placeholder="@(depth == 0 ? "e.g. Saree" : "e.g. Silk")" @bind="newName" @bind:event="oninput"
+                   @onkeydown="OnAddKey" maxlength="100" aria-label="New category name" />
+            <button type="button" class="ct__save" @onclick="ConfirmAdd" disabled="@string.IsNullOrWhiteSpace(newName)">Add</button>
+            <button type="button" class="ct__cancel" @onclick="CancelAdd" aria-label="Cancel">×</button>
+        </div>
+        @if (addError is not null)
+        {
+            <div class="ct__error" style="padding-left:@(28 + depth * 16)px">@addError</div>
+        }
+    };
+
+    private void Toggle(int id)
+    {
+        if (!expanded.Remove(id)) expanded.Add(id);
+    }
+
+    private Task Select(CatalogSelection s) => OnSelect.InvokeAsync(s);
+
+    private ElementReference addInput;
+    private bool focusAdd;
+
+    private void StartAdd(int? parentId)
+    {
+        addingUnder = parentId;
+        addingRoot = parentId is null;
+        newName = "";
+        addError = null;
+        focusAdd = true;
+        if (parentId is int p) expanded.Add(p);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (focusAdd && (addingRoot || addingUnder is not null))
+        {
+            focusAdd = false;
+            await addInput.FocusAsync();
+        }
+    }
+
+    private void CancelAdd()
+    {
+        addingUnder = null;
+        addingRoot = false;
+        addError = null;
+    }
+
+    private async Task OnAddKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await ConfirmAdd();
+        else if (e.Key == "Escape") CancelAdd();
+    }
+
+    private async Task ConfirmAdd()
+    {
+        if (OnAddCategory is null || string.IsNullOrWhiteSpace(newName)) return;
+        var parent = addingUnder;
+        var id = await OnAddCategory(parent, newName.Trim());
+        if (id is null)
+        {
+            addError = "Couldn't add — the name may already exist here.";
+            return;
+        }
+        CancelAdd();
+        if (parent is int p) expanded.Add(p);
+        await Select(CatalogSelection.ForCategory(id.Value));
+    }
+}

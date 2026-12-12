@@ -5,182 +5,344 @@
 
 @inject ProductService ProductSvc
 @inject CategoryService CategorySvc
+@inject NavigationManager Nav
 @inject ISnackbar Snackbar
 
-<PageTitle>Products · ReplyDokan</PageTitle>
+<PageTitle>@(Title) · Products · ReplyDokan</PageTitle>
 
 <div class="rd-page-head">
     <div>
         <MudText Typo="Typo.h4">Products</MudText>
-        <MudText Typo="Typo.body2" Class="mud-text-secondary">The AI only quotes prices, options and stock from this list.</MudText>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">Organise your catalog by category. The AI only quotes prices, options and stock from here.</MudText>
     </div>
     <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap">
-        <MudButton Href="products/categories" Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.AccountTree">Categories</MudButton>
-        <MudButton Href="products/import" Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.UploadFile">CSV import</MudButton>
-        <MudButton Href="products/new" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">New product</MudButton>
+        <MudButton Href="products/import" Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.UploadFile">Import CSV</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="AddProduct">Add product</MudButton>
     </MudStack>
 </div>
 
-@if (items is null)
+@if (products is null)
 {
     <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-}
-else if (items.Count == 0 && string.IsNullOrEmpty(search) && categoryFilter is null)
-{
-    <MudPaper Outlined="true" Class="pa-8 rd-empty">
-        <MudIcon Icon="@Icons.Material.Outlined.Inventory2" Size="Size.Large" Color="Color.Primary" />
-        <MudText Typo="Typo.h6" Class="mt-2">No products yet</MudText>
-        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">Add them one by one, or import them all at once from Excel/CSV.</MudText>
-        <MudStack Row="true" Justify="Justify.Center" Spacing="2">
-            <MudButton Href="products/new" Variant="Variant.Filled" Color="Color.Primary">Add your first product</MudButton>
-            <MudButton Href="products/import" Variant="Variant.Outlined" Color="Color.Primary">CSV import</MudButton>
-        </MudStack>
-    </MudPaper>
-}
-else
-{
-    <MudTable T="Product" Items="items" Hover="true" Dense="true" Outlined="true" Elevation="0" Breakpoint="Breakpoint.Sm">
-        <ToolBarContent>
-            <div class="rd-toolbar">
-                <MudTextField T="string" Value="search" ValueChanged="OnSearch" Immediate="true" DebounceInterval="250"
-                              Placeholder="Search name, alias, color, fabric..." Adornment="Adornment.Start"
-                              AdornmentIcon="@Icons.Material.Filled.Search" Clearable="true" Class="mt-0 rd-toolbar__search" />
-                <MudSelect T="int?" Value="categoryFilter" ValueChanged="OnCategoryFilter" Placeholder="All categories" Clearable="true"
-                           Dense="true" Class="mt-0 rd-toolbar__cat">
-                    @foreach (var (c, depth) in catalog.Flat)
-                    {
-                        <MudSelectItem T="int?" Value="c.Id"><span style="padding-left:@(depth * 16)px">@(depth > 0 ? "↳ " : "")@c.Name</span></MudSelectItem>
-                    }
-                </MudSelect>
-            </div>
-            <MudSpacer />
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">@items.Count @(items.Count == 1 ? "product" : "products")</MudText>
-        </ToolBarContent>
-        <HeaderContent>
-            <MudTh>Name</MudTh>
-            <MudTh>Category</MudTh>
-            <MudTh>Price</MudTh>
-            <MudTh>Options</MudTh>
-            <MudTh>Stock</MudTh>
-            <MudTh>Active</MudTh>
-            <MudTh Style="text-align:right"></MudTh>
-        </HeaderContent>
-        <RowTemplate>
-            <MudTd DataLabel="Name">
-                <MudLink Href="@($"products/{context.Id}")" Typo="Typo.body1" Color="Color.Default"><b>@context.Name</b></MudLink>
-                @if (context.Aliases.Count > 0)
-                {
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">@string.Join(", ", context.Aliases)</MudText>
-                }
-            </MudTd>
-            <MudTd DataLabel="Category">
-                @if (context.CategoryId is null)
-                {
-                    <span class="mud-text-secondary">—</span>
-                }
-                else
-                {
-                    <span class="rd-path">@catalog.Path(context.CategoryId)</span>
-                }
-            </MudTd>
-            <MudTd DataLabel="Price">@PriceRange(context)</MudTd>
-            <MudTd DataLabel="Options">
-                @if (context.Options.Count == 0)
-                {
-                    <span class="mud-text-secondary">—</span>
-                }
-                else
-                {
-                    <div class="rd-optsum">
-                        @foreach (var o in context.Options)
-                        {
-                            <MudTooltip Text="@string.Join(", ", o.Values)">
-                                <span class="rd-optsum__chip">@o.Name <b>@o.Values.Count</b></span>
-                            </MudTooltip>
-                        }
-                    </div>
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@VariantSummary(context)</MudText>
-                }
-            </MudTd>
-            <MudTd DataLabel="Stock"><StockChip Status="context.StockStatus" /></MudTd>
-            <MudTd DataLabel="Active">
-                <MudSwitch T="bool" Value="context.IsActive" ValueChanged="v => ToggleActive(context, v)" Color="Color.Primary" />
-            </MudTd>
-            <MudTd Style="text-align:right; white-space:nowrap">
-                <MudIconButton Href="@($"products/{context.Id}")" Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" aria-label="Edit" />
-                @if (confirmDeleteId == context.Id)
-                {
-                    <MudButton Size="Size.Small" Color="Color.Error" Variant="Variant.Filled" OnClick="() => Delete(context)">Confirm delete</MudButton>
-                    <MudButton Size="Size.Small" OnClick="() => confirmDeleteId = null">Cancel</MudButton>
-                }
-                else
-                {
-                    <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" Color="Color.Error"
-                                   OnClick="() => confirmDeleteId = context.Id" aria-label="Delete" />
-                }
-            </MudTd>
-        </RowTemplate>
-        <NoRecordsContent>
-            <MudText Class="pa-4">No products match your search or filter.</MudText>
-        </NoRecordsContent>
-    </MudTable>
+    return;
 }
 
+<div class="cat">
+    @* ---------- Left: tree ---------- *@
+    <aside class="cat__side">
+        <CatalogTree Catalog="catalog" Counts="counts" TotalProducts="products.Count" UncategorizedCount="uncategorized"
+                     Selected="selection" OnSelect="SelectAsync" OnAddCategory="AddCategoryAsync" />
+        <MudButton Href="products/categories" Variant="Variant.Text" Size="Size.Small" StartIcon="@Icons.Material.Outlined.Tune" Class="mt-2" FullWidth="true">
+            Category attributes
+        </MudButton>
+    </aside>
+
+    @* ---------- Right: selected node ---------- *@
+    <section class="cat__main">
+        <div class="cat__head">
+            <nav class="cat__crumbs" aria-label="Breadcrumb">
+                <button type="button" @onclick="() => SelectAsync(CatalogSelection.AllProducts)">All products</button>
+                @foreach (var c in catalog.Chain(selection.CategoryId))
+                {
+                    <span class="cat__sep">›</span>
+                    <button type="button" @onclick="() => SelectAsync(CatalogSelection.ForCategory(c.Id))">@c.Name</button>
+                }
+                @if (selection.Kind == CatalogSelectionKind.Uncategorized)
+                {
+                    <span class="cat__sep">›</span><span>Uncategorized</span>
+                }
+            </nav>
+            <div class="cat__titlerow">
+                <div>
+                    <h2 class="cat__title">@Title</h2>
+                    <div class="cat__sub">@Subtitle</div>
+                </div>
+                @if (SelectedCategory is Category sc)
+                {
+                    <MudStack Row="true" Spacing="1">
+                        <MudButton Href="@($"products/categories?id={sc.Id}")" Variant="Variant.Text" Size="Size.Small" StartIcon="@Icons.Material.Outlined.Tune">Attributes</MudButton>
+                        @if (catalog.Depth(sc.Id) + 1 < Category.MaxDepth)
+                        {
+                            <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Filled.CreateNewFolder" OnClick="StartAddTile">Sub-category</MudButton>
+                        }
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" OnClick="() => showQuickAdd = true">Product here</MudButton>
+                    </MudStack>
+                }
+            </div>
+        </div>
+
+        @* ---------- Sub-category tiles ---------- *@
+        @if (selection.Kind != CatalogSelectionKind.Uncategorized)
+        {
+            var children = catalog.Children(selection.CategoryId);
+            @if (children.Count > 0 || addingTile)
+            {
+                <div class="cat__section-label">@(selection.Kind == CatalogSelectionKind.All ? "Categories" : "Sub-categories")</div>
+                <div class="tiles">
+                    @foreach (var c in children)
+                    {
+                        <button type="button" class="tile" @onclick="() => SelectAsync(CatalogSelection.ForCategory(c.Id))">
+                            <span class="tile__icon"><MudIcon Icon="@Icons.Material.Outlined.Folder" Size="Size.Small" /></span>
+                            <span class="tile__body">
+                                <span class="tile__name">@c.Name</span>
+                                <span class="tile__meta">@Plural(counts.GetValueOrDefault(c.Id), "product")@(catalog.ChildCount(c.Id) > 0 ? $" · {Plural(catalog.ChildCount(c.Id), "sub-category", "sub-categories")}" : "")</span>
+                                @{ var opts = c.Attributes.Where(a => a.Kind == AttributeKind.Option).Select(a => a.Name).ToList(); }
+                                @if (opts.Count > 0)
+                                {
+                                    <span class="tile__attrs">@string.Join(" · ", opts)</span>
+                                }
+                            </span>
+                            <MudIcon Icon="@Icons.Material.Filled.ChevronRight" Size="Size.Small" Class="tile__go" />
+                        </button>
+                    }
+                    @if (addingTile)
+                    {
+                        <div class="tile tile--add-open">
+                            <input @ref="tileInput" class="tile__input" placeholder="@(selection.Kind == CatalogSelectionKind.All ? "e.g. Saree" : "e.g. Silk")" @bind="tileName" @bind:event="oninput"
+                                   @onkeydown="OnTileKey" maxlength="100" aria-label="New category name" />
+                            <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" Disabled="string.IsNullOrWhiteSpace(tileName)" OnClick="ConfirmTileAsync">Add</MudButton>
+                            <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="() => addingTile = false" aria-label="Cancel" />
+                        </div>
+                    }
+                    else
+                    {
+                        <button type="button" class="tile tile--add" @onclick="StartAddTile">
+                            <MudIcon Icon="@Icons.Material.Filled.Add" Size="Size.Small" />
+                            <span>@(selection.Kind == CatalogSelectionKind.All ? "New category" : "New sub-category")</span>
+                        </button>
+                    }
+                </div>
+            }
+        }
+
+        @* ---------- Products ---------- *@
+        <div class="cat__section-label cat__section-label--row">
+            <span>@ProductsHeading</span>
+            <span class="rd-count">@visible.Count</span>
+            <MudSpacer />
+            @if (selection.Kind == CatalogSelectionKind.Category && catalog.ChildCount(selection.CategoryId!.Value) > 0)
+            {
+                <MudSwitch T="bool" Value="includeSub" ValueChanged="b => { includeSub = b; Filter(); }" Color="Color.Primary" Size="Size.Small">Include sub-categories</MudSwitch>
+            }
+            <div class="cat__search">
+                <MudIcon Icon="@Icons.Material.Filled.Search" Size="Size.Small" />
+                <input placeholder="Search name, color, fabric…" @bind="search" @bind:event="oninput" @bind:after="Filter" aria-label="Search products" />
+            </div>
+        </div>
+
+        @if (showQuickAdd && SelectedCategory is Category qc)
+        {
+            <QuickAddProduct Catalog="catalog" CategoryId="qc.Id" OnCreated="OnQuickCreatedAsync" OnCancel="() => showQuickAdd = false" />
+        }
+
+        @if (visible.Count == 0)
+        {
+            <div class="cat__empty">
+                <MudIcon Icon="@Icons.Material.Outlined.Inventory2" Color="Color.Primary" />
+                @if (!string.IsNullOrWhiteSpace(search))
+                {
+                    <div><b>No products match “@search”.</b></div>
+                }
+                else if (SelectedCategory is Category ec)
+                {
+                    <div><b>No products in @ec.Name yet.</b></div>
+                    <div class="pr__muted">Add one here — its colors and prices show up right in this list.</div>
+                    @if (!showQuickAdd)
+                    {
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="() => showQuickAdd = true" Class="mt-2">Add product to @ec.Name</MudButton>
+                    }
+                }
+                else
+                {
+                    <div><b>No products yet.</b></div>
+                    <div class="pr__muted">Create a category (e.g. Saree), then add products to it — or import a CSV.</div>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="pl">
+                <div class="pl__head">
+                    <span></span>
+                    <span>Product</span>
+                    <span>Options</span>
+                    <span>Price</span>
+                    <span>Stock</span>
+                    <span class="pl__head-actions">Active</span>
+                </div>
+                @foreach (var p in visible)
+                {
+                    <ProductRow @key="p.Id" Product="p" PathLabel="@RelativePath(p)" StartExpanded="p.Id == justCreatedId" OnChanged="ReloadAsync" />
+                }
+            </div>
+        }
+    </section>
+</div>
+
 @code {
-    private List<Product>? items;
+    [SupplyParameterFromQuery(Name = "category")] public int? CategoryQuery { get; set; }
+
+    private List<Product>? products;
+    private List<Product> visible = [];
     private CategoryCatalog catalog = new([]);
+    private Dictionary<int, int> counts = [];
+    private int uncategorized;
+    private CatalogSelection selection = CatalogSelection.AllProducts;
+    private bool includeSub = true;
     private string? search;
-    private int? categoryFilter;
-    private int? confirmDeleteId;
+    private bool showQuickAdd, addingTile;
+    private string tileName = "";
+    private int? justCreatedId;
+
+    private Category? SelectedCategory => catalog.Find(selection.CategoryId);
+
+    private string Title => selection.Kind switch
+    {
+        CatalogSelectionKind.All => "All products",
+        CatalogSelectionKind.Uncategorized => "Uncategorized",
+        _ => SelectedCategory?.Name ?? "Products",
+    };
+
+    private string Subtitle => selection.Kind switch
+    {
+        CatalogSelectionKind.Category when SelectedCategory is Category c =>
+            $"{Plural(counts.GetValueOrDefault(c.Id), "product")} · {Plural(catalog.ChildCount(c.Id), "sub-category", "sub-categories")}",
+        CatalogSelectionKind.Uncategorized => "Products without a category. Open one and pick a category to organise it.",
+        _ => $"{Plural(products?.Count ?? 0, "product")} in {Plural(catalog.All.Count, "category", "categories")}",
+    };
+
+    private string ProductsHeading => selection.Kind == CatalogSelectionKind.Category ? $"Products in {SelectedCategory?.Name}" : "Products";
 
     protected override async Task OnInitializedAsync()
     {
-        catalog = await CategorySvc.GetCatalogAsync();
-        await LoadAsync();
-    }
-
-    private async Task LoadAsync() =>
-        items = await ProductSvc.ListAsync(search, categoryFilter is int c ? catalog.WithDescendants(c) : null);
-
-    private async Task OnSearch(string? value)
-    {
-        search = value;
-        await LoadAsync();
-    }
-
-    private async Task OnCategoryFilter(int? value)
-    {
-        categoryFilter = value;
-        await LoadAsync();
-    }
-
-    private static string PriceRange(Product p)
-    {
-        var prices = p.Variants.Select(v => v.Price ?? p.Price).DefaultIfEmpty(p.Price).ToList();
-        var (min, max) = (prices.Min(), prices.Max());
-        return min == max ? $"৳{min:#,0.##}" : $"৳{min:#,0.##} – ৳{max:#,0.##}";
-    }
-
-    private static string VariantSummary(Product p)
-    {
-        var off = p.Variants.Count(v => !v.InStock);
-        return $"{p.Variants.Count} variants" + (off > 0 ? $" · {off} out of stock" : "");
-    }
-
-    private async Task ToggleActive(Product p, bool value)
-    {
-        await ProductSvc.SetActiveAsync(p.Id, value);
-        p.IsActive = value;
-        Snackbar.Add(value ? $"{p.Name} is active — the AI will offer it" : $"{p.Name} is inactive — the AI won't offer it", Severity.Info);
-    }
-
-    private async Task Delete(Product p)
-    {
-        confirmDeleteId = null;
-        if (await ProductSvc.DeleteAsync(p.Id))
+        await ReloadAsync();
+        if (CategoryQuery is int q && catalog.Find(q) is not null)
         {
-            Snackbar.Add($"{p.Name} deleted", Severity.Success);
-            await LoadAsync();
+            selection = CatalogSelection.ForCategory(q);
+            Filter();
         }
     }
+
+    private async Task ReloadAsync()
+    {
+        catalog = await CategorySvc.GetCatalogAsync();
+        products = await ProductSvc.ListAsync();
+        counts = catalog.CountWithDescendants(products);
+        uncategorized = products.Count(p => p.CategoryId is null || catalog.Find(p.CategoryId) is null);
+        if (selection.CategoryId is int id && catalog.Find(id) is null) selection = CatalogSelection.AllProducts;
+        Filter();
+    }
+
+    private void Filter()
+    {
+        if (products is null) return;
+        IEnumerable<Product> q = products;
+        switch (selection.Kind)
+        {
+            case CatalogSelectionKind.Uncategorized:
+                q = q.Where(p => p.CategoryId is null || catalog.Find(p.CategoryId) is null);
+                break;
+            case CatalogSelectionKind.Category:
+                var id = selection.CategoryId!.Value;
+                var ids = includeSub ? catalog.WithDescendants(id) : [id];
+                q = q.Where(p => p.CategoryId is int c && ids.Contains(c));
+                break;
+        }
+        if (!string.IsNullOrWhiteSpace(search))
+            q = q.Where(p => ProductService.Matches(p, search.Trim()));
+        visible = q.ToList();
+    }
+
+    private Task SelectAsync(CatalogSelection s)
+    {
+        selection = s;
+        showQuickAdd = false;
+        addingTile = false;
+        justCreatedId = null;
+        Filter();
+        // URL-e category rakho (reload/share korle eki jaygay)
+        var url = s.CategoryId is int c ? $"products?category={c}" : "products";
+        Nav.NavigateTo(url, forceLoad: false, replace: true);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Tree ar tile duitar "add" ekhane. Error hole snackbar-e karon dekhay.</summary>
+    private async Task<int?> AddCategoryAsync(int? parentId, string name)
+    {
+        var result = await CategorySvc.SaveAsync(new Category { Name = name, ParentId = parentId });
+        if (!result.Succeeded)
+        {
+            Snackbar.Add(result.Error!, Severity.Error);
+            return null;
+        }
+        Snackbar.Add($"{name} added", Severity.Success);
+        await ReloadAsync();
+        return result.Id;
+    }
+
+    private ElementReference tileInput;
+    private bool focusTile;
+
+    private void StartAddTile()
+    {
+        addingTile = true;
+        tileName = "";
+        focusTile = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Notun dekha input-e autofocus kaj kore na; render-er por focus dao
+        if (focusTile && addingTile)
+        {
+            focusTile = false;
+            await tileInput.FocusAsync();
+        }
+    }
+
+    private async Task OnTileKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await ConfirmTileAsync();
+        else if (e.Key == "Escape") addingTile = false;
+    }
+
+    private async Task ConfirmTileAsync()
+    {
+        if (string.IsNullOrWhiteSpace(tileName)) return;
+        var id = await AddCategoryAsync(selection.Kind == CatalogSelectionKind.Category ? selection.CategoryId : null, tileName.Trim());
+        if (id is not null)
+        {
+            // Pore pore aro jog korte input khola rakho (Silk, Katan, Chiffon…)
+            tileName = "";
+            focusTile = true;
+        }
+    }
+
+    private void AddProduct()
+    {
+        if (SelectedCategory is not null) showQuickAdd = true;
+        else Nav.NavigateTo("products/new");
+    }
+
+    private async Task OnQuickCreatedAsync(int id)
+    {
+        showQuickAdd = false;
+        await ReloadAsync();
+        justCreatedId = id; // notun row khola thakbe, jate sathe sathe color-er dam deya jay
+    }
+
+    /// <summary>Selected category-r niche path (Silk › Party); All view-te puro path.</summary>
+    private string? RelativePath(Product p)
+    {
+        if (p.CategoryId is not int cid || catalog.Find(cid) is null) return null;
+        var chain = catalog.Chain(cid).Select(c => c.Name).ToList();
+        if (selection.Kind == CatalogSelectionKind.Category)
+        {
+            var depth = catalog.Chain(selection.CategoryId).Count;
+            chain = chain.Skip(depth).ToList();
+        }
+        return chain.Count == 0 ? null : string.Join(" › ", chain);
+    }
+
+    private static string Plural(int n, string one, string? many = null) => $"{n} {(n == 1 ? one : many ?? one + "s")}";
 }

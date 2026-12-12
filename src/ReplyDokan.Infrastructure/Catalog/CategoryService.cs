@@ -29,6 +29,31 @@ public sealed class CategoryCatalog
 
     public int ChildCount(int id) => _byId.Values.Count(c => c.ParentId == id);
 
+    /// <summary>Tree order-e shorashori child; null = root level.</summary>
+    public IReadOnlyList<Category> Children(int? parentId) =>
+        Flat.Where(f => parentId is null ? f.Depth == 0 : f.Category.ParentId == parentId)
+            .Select(f => f.Category)
+            .ToList();
+
+    public int Depth(int id) => Flat.FirstOrDefault(f => f.Category.Id == id).Depth;
+
+    public List<Category> Chain(int? id) =>
+        id is int i && _byId.ContainsKey(i) ? CategoryTree.Chain(_byId, i) : [];
+
+    /// <summary>
+    /// Path theke product-er naam suggest: Saree › Silk › Party -> "Party Silk Saree".
+    /// </summary>
+    public string SuggestProductName(int? id) => string.Join(" ", Chain(id).Select(c => c.Name).Reverse());
+
+    /// <summary>Prottek category-te koto product (sub-category shoho).</summary>
+    public Dictionary<int, int> CountWithDescendants(IEnumerable<Product> products)
+    {
+        var direct = products.Where(p => p.CategoryId is not null)
+            .GroupBy(p => p.CategoryId!.Value)
+            .ToDictionary(g => g.Key, g => g.Count());
+        return _byId.Keys.ToDictionary(id => id, id => WithDescendants(id).Sum(d => direct.GetValueOrDefault(d)));
+    }
+
     /// <summary>Ei category ar tar shob sub-category-r id (product filter-er jonno).</summary>
     public HashSet<int> WithDescendants(int id)
     {

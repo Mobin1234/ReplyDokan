@@ -312,6 +312,9 @@
 @code {
     [Parameter] public int? Id { get; set; }
 
+    /// <summary>Catalog theke "Open full editor": notun product-e category age theke bachai.</summary>
+    [SupplyParameterFromQuery(Name = "category")] public int? CategoryQuery { get; set; }
+
     private bool IsNew => Id is null;
     private Draft draft = new();
     private EditContext editContext = default!;
@@ -340,6 +343,11 @@
 
         editContext = new EditContext(draft);
         templates = catalog.EffectiveAttributes(draft.CategoryId);
+        if (IsNew && CategoryQuery is int cq && catalog.Find(cq) is not null)
+        {
+            OnCategoryChanged(cq);
+            draft.Name = catalog.SuggestProductName(cq);
+        }
         RecountCombinations();
         loaded = true;
     }
@@ -495,7 +503,7 @@
             if (!result.Succeeded) { error = result.Error; return; }
 
             Snackbar.Add($"{draft.Name.Trim()} saved", Severity.Success);
-            Nav.NavigateTo("products");
+            Nav.NavigateTo(draft.CategoryId is int c ? $"products?category={c}" : "products");
         }
         finally
         {

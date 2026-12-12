@@ -72,6 +72,51 @@ public class CategoryServiceTests
     }
 
     [Fact]
+    public async Task Catalog_counts_products_under_each_node_and_suggests_names()
+    {
+        await using var sp = TestHost.Create(Guid.NewGuid().ToString(), TenantA);
+        var svc = sp.GetRequiredService<CategoryService>();
+        var products = sp.GetRequiredService<ProductService>();
+        var saree = await Add(svc, "Saree");
+        var silk = await Add(svc, "Silk", saree);
+        var party = await Add(svc, "Party", silk);
+        var katan = await Add(svc, "Katan", saree);
+        await products.SaveAsync(new Product { Name = "A", Price = 1, CategoryId = party });
+        await products.SaveAsync(new Product { Name = "B", Price = 1, CategoryId = party });
+        await products.SaveAsync(new Product { Name = "C", Price = 1, CategoryId = katan });
+
+        var catalog = await svc.GetCatalogAsync();
+        var counts = catalog.CountWithDescendants(await products.ListAsync());
+
+        Assert.Equal(3, counts[saree]);
+        Assert.Equal(2, counts[silk]);
+        Assert.Equal(2, counts[party]);
+        Assert.Equal(["Katan", "Silk"], catalog.Children(saree).Select(c => c.Name).Order());
+        Assert.Equal("Party Silk Saree", catalog.SuggestProductName(party));
+        Assert.Equal(2, catalog.Depth(party));
+    }
+
+    [Fact]
+    public async Task Quick_variant_price_update_changes_only_price_and_stock()
+    {
+        await using var sp = TestHost.Create(Guid.NewGuid().ToString(), TenantA);
+        var products = sp.GetRequiredService<ProductService>();
+        var input = new Product { Name = "Party Silk Saree", Price = 5000, Options = [new() { Name = "Color", Values = ["Red", "Blue"] }] };
+        var id = (await products.SaveAsync(input)).Id!.Value;
+
+        var result = await products.UpdateVariantPricesAsync(id,
+            [new() { Name = "Blue", Price = 5200, InStock = true }, new() { Name = "red", Price = null, InStock = false }]);
+
+        Assert.True(result.Succeeded, result.Error);
+        var p = (await products.GetAsync(id))!;
+        Assert.Equal(5200, p.PriceFor("Blue"));
+        Assert.Equal(5000, p.PriceFor("Red"));
+        Assert.False(p.Variants.Single(v => v.Name == "Red").InStock);
+        Assert.Equal("Color", p.Variants[0].Selections.Single().Option);
+        Assert.False((await products.UpdateVariantPricesAsync(id, [new() { Name = "Blue", Price = -1 }])).Succeeded);
+    }
+
+    [Fact]
     public async Task Categories_are_per_shop()
     {
         var db = Guid.NewGuid().ToString();
