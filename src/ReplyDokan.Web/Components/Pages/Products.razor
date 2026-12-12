@@ -63,9 +63,9 @@ else
         {
             var levels = ProductTree.LevelNames(p);
             var count = ProductTree.Sellable(p).Count;
-            <div class="pl__row pl__row--products @(p.IsActive ? "" : "pr--inactive")" @onclick="@(() => Nav.NavigateTo($"products/{p.Id}"))">
+            <div class="pl__row pl__row--products @(p.IsActive ? "" : "pr--inactive")" @onclick="@(() => Nav.NavigateTo($"products/{p.Id}/details"))">
                 <div class="pr__title">
-                    <a href="@($"products/{p.Id}")" class="pr__name" @onclick:stopPropagation="true">@p.Name</a>
+                    <a href="@($"products/{p.Id}/details")" class="pr__name" @onclick:stopPropagation="true">@p.Name</a>
                     @if (p.Aliases.Count > 0)
                     {
                         <div class="pr__meta"><span class="pr__alias">@string.Join(", ", p.Aliases.Take(4))</span></div>
@@ -91,13 +91,25 @@ else
                         <span class="pr__muted">@count @(count == 1 ? "item" : "items")</span>
                     }
                 </div>
-                <div class="pr__price">@ProductTree.FormatPriceRange(p)</div>
+                <div class="pr__price">
+                    @ProductTree.FormatPriceRange(p)
+                    @{ var unpriced = ProductTree.Sellable(p).Count(s => s.Price is null); }
+                    @if (unpriced > 0 && unpriced < count)
+                    {
+                        <div class="pr__muted pr__small">@unpriced of @count not priced</div>
+                    }
+                </div>
                 <div><StockChip Status="p.StockStatus" /></div>
                 <div @onclick:stopPropagation="true">
                     <MudSwitch T="bool" Value="p.IsActive" ValueChanged="v => ToggleActive(p, v)" Color="Color.Primary" Size="Size.Small" />
                 </div>
                 <div class="pr__actions" @onclick:stopPropagation="true">
-                    <MudIconButton Href="@($"products/{p.Id}")" Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" aria-label="Edit product" />
+                    <MudTooltip Text="Details">
+                        <MudIconButton Href="@($"products/{p.Id}/details")" Icon="@Icons.Material.Outlined.AccountTree" Size="Size.Small" aria-label="View details" />
+                    </MudTooltip>
+                    <MudTooltip Text="Edit">
+                        <MudIconButton Href="@($"products/{p.Id}")" Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" aria-label="Edit product" />
+                    </MudTooltip>
                     @if (confirmDeleteId == p.Id)
                     {
                         <MudButton Size="Size.Small" Color="Color.Error" Variant="Variant.Filled" OnClick="() => Delete(p)">Delete</MudButton>

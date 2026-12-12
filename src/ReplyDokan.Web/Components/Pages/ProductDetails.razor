@@ -1,0 +1,212 @@
+@page "/products/{Id:int}/details"
+
+@using ReplyDokan.Core.Catalog
+@using ReplyDokan.Infrastructure.Catalog
+
+@inject ProductService Products
+
+<PageTitle>@(product?.Name ?? "Product") · ReplyDokan</PageTitle>
+
+@if (notFound)
+{
+    <MudAlert Severity="Severity.Warning">Product not found. <MudLink Href="products">Back to products</MudLink></MudAlert>
+    return;
+}
+@if (product is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    return;
+}
+
+<div class="rd-page-head">
+    <div>
+        <MudBreadcrumbs Items="breadcrumbs" Class="px-0 pt-0 pb-1" />
+        <MudText Typo="Typo.h4">@product.Name</MudText>
+    </div>
+    <MudStack Row="true" Spacing="2">
+        <MudButton Href="products" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack">Back</MudButton>
+        <MudButton Href="@($"products/{product.Id}")" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Edit">Edit</MudButton>
+    </MudStack>
+</div>
+
+<MudPaper Outlined="true" Class="rd-card mb-4">
+    <div class="pd__summary">
+        <div class="pd__facts">
+            <div class="pd__fact">
+                <span class="pd__label">Status</span>
+                <span>
+                    <StockChip Status="product.StockStatus" />
+                    @if (!product.IsActive)
+                    {
+                        <span class="pd__inactive">Inactive — the AI won't offer it</span>
+                    }
+                </span>
+            </div>
+            @if (product.Aliases.Count > 0)
+            {
+                <div class="pd__fact"><span class="pd__label">Also called</span><span>@string.Join(", ", product.Aliases)</span></div>
+            }
+            @if (!string.IsNullOrWhiteSpace(product.Description))
+            {
+                <div class="pd__fact"><span class="pd__label">Description</span><span>@product.Description</span></div>
+            }
+            @if (levels.Count > 0)
+            {
+                <div class="pd__fact">
+                    <span class="pd__label">Customer chooses</span>
+                    <span class="pl__levels">
+                        @for (var k = 0; k < levels.Count; k++)
+                        {
+                            @if (k > 0)
+                            {
+                                <span class="pl__arrow">›</span>
+                            }
+                            <span class="pr__val">@string.Join(" / ", levels[k])</span>
+                        }
+                    </span>
+                </div>
+            }
+        </div>
+        <div class="rd-stats rd-stats--inline">
+            <div><span>@sellable.Count</span>@(sellable.Count == 1 ? "item" : "items")</div>
+            <div><span>@(levels.Count + 1)</span>@(levels.Count == 0 ? "level" : "levels")</div>
+            <div><span>@sellable.Count(s => !s.InStock)</span>out of stock</div>
+        </div>
+    </div>
+</MudPaper>
+
+<MudPaper Outlined="true" Class="rd-card mb-4">
+    <div class="rd-card__head">
+        <span class="rd-step"><MudIcon Icon="@Icons.Material.Outlined.AccountTree" Size="Size.Small" /></span>
+        <div style="flex:1">
+            <MudText Typo="Typo.h6">Structure</MudText>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">Prices and details show on the level where you set them. Everything nested under it uses them unless it has its own.</MudText>
+        </div>
+        @if (product.Children.Count > 0)
+        {
+            <MudStack Row="true" Spacing="1">
+                <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => SetExpanded(true)">Expand all</MudButton>
+                <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="() => SetExpanded(false)">Collapse all</MudButton>
+            </MudStack>
+        }
+    </div>
+
+    <div class="pd__tree" @key="treeVersion">
+        <div class="pd__node pd__node--root">
+            @NodeLine(null, root, [new ProductPathStep(null, root)])
+        </div>
+        @if (product.Children.Count > 0)
+        {
+            @Branch(product.ChildLevel, product.Children, [new ProductPathStep(null, root)])
+        }
+    </div>
+</MudPaper>
+
+<MudPaper Outlined="true" Class="rd-card">
+    <div class="rd-card__head">
+        <span class="rd-step"><MudIcon Icon="@Icons.Material.Outlined.SmartToy" Size="Size.Small" /></span>
+        <div style="flex:1">
+            <MudText Typo="Typo.h6">How the AI sees it</MudText>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">This is everything the AI may tell a customer. It won't invent prices or stock.</MudText>
+        </div>
+    </div>
+    <pre class="rd-preview">@ProductDescriber.Describe(product)</pre>
+</MudPaper>
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private Product? product;
+    private ProductNode root = new();
+    private List<List<string>> levels = [];
+    private List<SellableItem> sellable = [];
+    private bool notFound;
+    private bool expanded = true;
+    private int treeVersion;
+
+    private List<BreadcrumbItem> breadcrumbs =>
+        [new("Products", "products"), new(product?.Name ?? "Details", null, disabled: true)];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        product = await Products.GetAsync(Id);
+        if (product is null) { notFound = true; return; }
+        root = ProductTree.RootOf(product);
+        levels = ProductTree.LevelNames(product);
+        sellable = ProductTree.Sellable(product);
+    }
+
+    private void SetExpanded(bool value)
+    {
+        expanded = value;
+        treeVersion++; // <details> notun kore render, jate native open/close state reset hoy
+    }
+
+    // Ek level-er shob item, protteker niche tar sub-tree (<details> = click kore khola/bondho)
+    private RenderFragment Branch(string? level, List<ProductNode> nodes, List<ProductPathStep> path) => @<ul class="pd__branch">
+        @foreach (var n in nodes)
+        {
+            List<ProductPathStep> here = [.. path, new ProductPathStep(level, n)];
+            <li>
+                @if (n.Children.Count > 0)
+                {
+                    <details open="@expanded">
+                        <summary class="pd__node">@NodeLine(level, n, here)</summary>
+                        @Branch(n.ChildLevel, n.Children, here)
+                    </details>
+                }
+                else
+                {
+                    <div class="pd__node pd__node--leaf">@NodeLine(level, n, here)</div>
+                }
+            </li>
+        }
+    </ul>;
+
+    private RenderFragment NodeLine(string? level, ProductNode n, List<ProductPathStep> path) => @<span class="pd__line">
+        @if (level is null)
+        {
+            <span class="pd__level pd__level--root">Product</span>
+        }
+        else
+        {
+            <span class="pd__level">@level</span>
+        }
+        <span class="pd__name">@n.Name</span>
+        @if (n.Children.Count > 0)
+        {
+            <span class="pd__count">@n.Children.Count @n.ChildLevel</span>
+        }
+
+        @if (n.Price is decimal own)
+        {
+            <span class="pd__price">@ProductTree.Money(own)</span>
+        }
+        else if (n.Children.Count == 0 && path.Count > 1 && ProductTree.EffectivePrice(path) is decimal inherited)
+        {
+            var from = path.Take(path.Count - 1).Last(s => s.Node.Price is not null);
+            <span class="pd__price pd__price--inh" title="Set on @from.Node.Name">@ProductTree.Money(inherited) <small>from @from.Node.Name</small></span>
+        }
+        else if (n.Children.Count == 0)
+        {
+            <span class="pd__noprice">Price not listed</span>
+        }
+
+        @if (!n.InStock || n.StockQty == 0)
+        {
+            <span class="pd__oos">Out of stock</span>
+        }
+        else if (n.StockQty is int qty)
+        {
+            <span class="pd__qty">@qty in stock</span>
+        }
+        @if (!string.IsNullOrWhiteSpace(n.Sku))
+        {
+            <span class="pd__sku">SKU @n.Sku</span>
+        }
+        @foreach (var a in n.Attributes.Where(a => !string.IsNullOrWhiteSpace(a.Name) && !string.IsNullOrWhiteSpace(a.Value)))
+        {
+            <span class="pd__attr"><b>@a.Name:</b> @a.Value</span>
+        }
+    </span>;
+}

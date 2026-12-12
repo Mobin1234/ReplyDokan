@@ -91,6 +91,30 @@ public class ProductTreeTests
     }
 
     [Fact]
+    public void Ai_text_shows_price_on_the_level_where_it_is_set()
+    {
+        var p = new Product
+        {
+            Name = "Saree", ChildLevel = "Type",
+            Children =
+            [
+                new() { Name = "Silk", Price = 100, ChildLevel = "Color", Attributes = [new() { Name = "Fabric", Value = "Excellent" }],
+                        Children = [N("Red"), N("Blue", 120)] },
+                N("Lenin"),
+            ],
+        };
+
+        var text = ProductDescriber.Describe(p);
+        var lines = text.Split('\n').Select(l => l.TrimEnd()).ToList();
+
+        Assert.Equal("Saree", lines[0]); // product-e dam nai — header-e ৳100 dekhabe na
+        Assert.Contains("- Type: Silk — ৳100 [Fabric: Excellent]", lines);
+        Assert.Contains("  - Color: Red", lines);          // Silk theke inherit, alada dam na
+        Assert.Contains("  - Color: Blue — ৳120", lines);  // nijer dam
+        Assert.Contains("- Type: Lenin — price not listed", lines);
+    }
+
+    [Fact]
     public void Price_is_optional_at_every_level()
     {
         var p = Saree();
@@ -169,12 +193,13 @@ public class ProductTreeTests
 
         var text = ProductDescriber.Describe(p);
 
-        Assert.Contains("Saree — ৳500 – ৳5,200", text);
+        Assert.Contains("Saree — ৳500 (unless a type below says otherwise)", text);
         Assert.Contains("Also called: sharee, শাড়ি", text);
         Assert.Contains("Type: Saree", text);
         Assert.Contains("Customer chooses: Fabric → Style → Color", text);
-        Assert.Contains("- Fabric: Silk · Style: Party · Color: Red — ৳5,000", text);
-        Assert.Contains("Color: Blue — ৳5,200 (out of stock)", text);
+        Assert.Contains("- Fabric: Silk\n  - Style: Party\n    - Color: Red — ৳5,000", text.Replace("\r\n", "\n"));
+        Assert.Contains("    - Color: Blue — ৳5,200 (out of stock)", text);
+        Assert.Contains("  - Style: Slim\r\n", text.Replace("\r\n", "\n").Replace("\n", "\r\n")); // ৳500 product theke, line-e dam na
         Assert.Contains("- Fabric: Katan — ৳800", text);
     }
 
